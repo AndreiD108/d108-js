@@ -1,6 +1,7 @@
 // Classes errors and maps the classes to the shared exit-code table of contract.md section 9.2.
 // A Failure carries a message, the next step the caller should take, and details for the error
 // envelope a CLI writes on stderr.
+import { safeString } from "../logging/value.ts";
 
 /** The classes every tool gives the same meaning and the same exit code. */
 export type SharedClass =
@@ -106,7 +107,7 @@ export function toFailure(thrown: unknown): Failure {
 		});
 	}
 	return new Failure("internal", "unexpected internal error", "rerun once; if it repeats, report it with the command line and this error", {
-		details: { cause: thrown instanceof Error ? thrown.message : String(thrown) },
+		details: { cause: thrown instanceof Error ? thrown.message : safeString(thrown) },
 		cause: thrown,
 	});
 }

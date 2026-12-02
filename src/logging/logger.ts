@@ -1,6 +1,7 @@
 // The logger: builds the line of contract.md section 2 for each call and hands it to one sink.
 // No method throws and none returns a promise: a line is written, or counted as lost, before the
 // call returns.
+import { context, isSpanContextValid, trace } from "@opentelemetry/api";
 import type { Identity } from "../identity/identity.ts";
 import { type Clock, systemClock, timestamp } from "./clock.ts";
 import { currentAttrs } from "./context.ts";
@@ -29,9 +30,16 @@ export type LoggerOptions = {
 	writer?: (line: string) => void;
 	/** The clock, in nanoseconds since the Unix epoch; timestamps, file dates and retention follow it. For tests. */
 	now?: () => bigint;
-	/** Reads the span a line is written in; for tests. */
+	/** Reads the span a line is written in, instead of the active OTel span; for tests. */
 	span?: () => SpanIds | undefined;
 };
+
+/** The ids of the active OTel span, when its context is valid. */
+function activeSpan(): SpanIds | undefined {
+	const span = trace.getSpanContext(context.active());
+	if (span === undefined || !isSpanContextValid(span)) return undefined;
+	return { traceId: span.traceId, spanId: span.spanId };
+}
 
 export type EventOptions = {
 	/** Default "info". */
@@ -197,7 +205,7 @@ export function buildLogger(id: Identity, options: LoggerOptions = {}, system: S
 		id,
 		settings,
 		clock: options.now ?? systemClock,
-		span: options.span ?? (() => undefined),
+		span: options.span ?? activeSpan,
 		sink: new FdSink(system.stderrFd),
 		text: false,
 	};

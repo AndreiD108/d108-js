@@ -4,7 +4,8 @@
 
 type Body = () => void | Promise<void>;
 
-type Register = (name: string, body: Body) => void;
+/** timeoutMs replaces the runner's 5 s limit for one test. */
+type Register = (name: string, body: Body, timeoutMs?: number) => void;
 
 export type Matchers = {
 	toBe(expected: unknown): void;

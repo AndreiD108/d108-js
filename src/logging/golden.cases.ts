@@ -30,8 +30,8 @@ export function cases({ describe, test, expect }: Suite): void {
 		});
 
 		for (const c of corpus.cases) {
-			test(c.name, () => {
-				const lines = run(c.call);
+			test(c.name, async () => {
+				const lines = await run(c.call);
 				if (c.expected === null) {
 					expect(lines).toEqual([]);
 					return;

@@ -3,11 +3,12 @@
 // to logcheck.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { classOf } from "../src/failure/failure.ts";
+import { Hono } from "hono";
 import type { Identity } from "../src/identity/identity.ts";
 import { parseInstant } from "../src/logging/clock.ts";
 import { createLogger, type Level, type Logger, type SpanIds } from "../src/logging/logging.ts";
-import { withEnv } from "./helpers.ts";
+import { command, httpUnit } from "../src/work/work.ts";
+import { rejection, withEnv } from "./helpers.ts";
 import { NO_LOG_ENV } from "./logs.ts";
 
 type ErrorSpec = { type: string; message: string; stack?: string | null };
@@ -40,17 +41,17 @@ export function loadCorpus(): Corpus {
 }
 
 /** A logger in the corpus's context. `run` makes one case's call and returns what it wrote. */
-export function corpusRunner(corpus: Corpus): (call: Call) => string[] {
+export function corpusRunner(corpus: Corpus): (call: Call) => Promise<string[]> {
 	const { context } = corpus;
 	const id: Identity = { name: context["service.name"], version: context["service.version"], instanceId: context["service.instance.id"], pid: context["process.pid"], prefix: "" };
 	const now = parseInstant(context.now);
 	const lines: string[] = [];
 	let span: SpanIds | undefined;
 	const log = withEnv({ ...NO_LOG_ENV, LOG_LEVEL: context.min_level }, () => createLogger(id, { writer: (line) => lines.push(line), now: () => now, span: () => span }));
-	return (call) => {
+	return async (call) => {
 		lines.length = 0;
 		span = call.span ? { traceId: call.span.trace_id, spanId: call.span.span_id } : undefined;
-		if (call.run !== undefined) endUnit(log, call.run);
+		if (call.run !== undefined) await runUnit(log, call.run);
 		else write(log, call);
 		return [...lines];
 	};
@@ -80,27 +81,27 @@ function errorOf(spec: ErrorSpec): Error {
 	return error;
 }
 
-/** Writes the wide event the way the end of a unit of work does: command.run or request.handled. */
-function endUnit(log: Logger, run: NonNullable<Call["run"]>): void {
-	const error = run.error === undefined ? undefined : errorOf(run.error);
-	const outcome = error === undefined ? "ok" : "error";
-	const attrs: [string, unknown][] =
-		run.kind === "command"
-			? [
-					["command", run.command],
-					["args.flags", (run.flags as string[]).join(" ")],
-					["duration_ms", run.duration_ms],
-					["exit_code", run.exit_code],
-					["outcome", outcome],
-				]
-			: [
-					["http.request.method", run["http.request.method"]],
-					["http.route", run["http.route"]],
-					["http.response.status_code", run["http.response.status_code"]],
-					["duration_ms", run.duration_ms],
-					["outcome", outcome],
-					["caller.id", run["caller.id"]],
-				];
-	if (error !== undefined) attrs.push(["error.type", classOf(error)], ["error", error]);
-	log.event(run.kind === "command" ? "command.run" : "request.handled", attrs, { level: error === undefined ? "info" : "error" });
+/** A clock that reads 0, then ms. */
+function lasting(ms: unknown): () => number {
+	let calls = 0;
+	return () => (calls++ === 0 ? 0 : Number(ms));
+}
+
+/** Runs the unit of work the case describes through work: command for command.run, the Hono middleware for request.handled. */
+async function runUnit(log: Logger, run: NonNullable<Call["run"]>): Promise<void> {
+	const now = lasting(run.duration_ms);
+	if (run.kind === "command") {
+		const error = run.error === undefined ? undefined : errorOf(run.error);
+		const body = () => {
+			if (error !== undefined) throw error;
+		};
+		const done = withEnv({ TRACEPARENT: undefined, TRACESTATE: undefined }, () => command(run.command as string, run.flags as string[], body, { logger: log, now }));
+		if (error === undefined) await done;
+		else await rejection(done);
+		return;
+	}
+	const app = new Hono();
+	app.use(httpUnit({ logger: log, now }));
+	app.on(run["http.request.method"] as string, run["http.route"] as string, (c) => c.body(null, run["http.response.status_code"] as 200));
+	await app.request(run["http.route"] as string, { method: run["http.request.method"] as string, headers: { "Caller-Id": run["caller.id"] as string } });
 }

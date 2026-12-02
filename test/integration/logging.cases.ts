@@ -55,10 +55,11 @@ export function cases({ describe, test, expect }: Suite): void {
 	const withLogcheck = test.skipIf(findLogcheck() === undefined);
 
 	describe("logging against logcheck [missing: logcheck on PATH]", () => {
-		withLogcheck("every line the corpus writes passes", () => {
+		withLogcheck("every line the corpus writes passes", async () => {
 			const corpus = loadCorpus();
 			const run = corpusRunner(corpus);
-			const lines = corpus.cases.flatMap((c) => run(c.call));
+			const lines: string[] = [];
+			for (const c of corpus.cases) lines.push(...(await run(c.call)));
 			expect(lines).toHaveLength(15);
 			checkLines(lines);
 		});

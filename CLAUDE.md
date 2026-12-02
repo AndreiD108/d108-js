@@ -5,7 +5,8 @@ The JavaScript and TypeScript library of the d108 contract (`contract.md` in the
 built in the order the contract's section 9 lists them and at parity with the Go library
 `d108-go`. So far: the parts that name the program and class its failures (`identity`,
 `failure`), the per-app directories with atomic writes (`paths`, `atomicfile`), the log line
-(`logging`) and the test helper that runs `logcheck` over lines (`contracttest`).
+(`logging`), the unit of work with tracing and metrics (`work`, `tracing`, `metrics`) and the
+test helper that runs `logcheck` over lines (`contracttest`).
 
 ## Scope
 
@@ -73,6 +74,22 @@ src/
     clock.ts                  Nanosecond clock (wall millisecond plus monotonic digits), timestamp, utcDate, parseInstant
     clock.cases.ts            Timestamp format, UTC date, anchoring again after a sleep or a clock change
     runtime.ts                runtimeInfo: bun before node, for process.runtime.*
+  work/                       Unit of work: command.run, request.handled, the Hono middleware, a span per unit, TRACEPARENT, job.progress
+    work.ts                   Public file: re-exports command, request, add, httpUnit, childEnv, Progress and their constants
+    unit.ts                   command and request (callback units in the span and an AttrSet), add, outcome, span attributes equal the line
+    unit.cases.ts             Outcomes and exit codes, logger from withLogger, TRACEPARENT parent, active span parent, roots, span attributes
+    http.ts                   httpUnit: Hono middleware; traceparent header, Caller-Id, route pattern, exception to 500, client gone
+    http.cases.ts             Route patterns, exceptions, HTTPException, 5xx, abort, 404, trace header, span name, 24 requests at once
+    env.ts                    childEnv: TRACEPARENT and TRACESTATE of the active span for a child process
+    env.cases.ts              No span gives nothing; sampled and unsampled spans, trace state
+    progress.ts               Progress: job.progress every total/20, every 10 s, at the total; ULID job.id
+    progress.cases.ts         Twentieths, last item, small and unknown totals, the interval on a hand clock
+  tracing/                    OTel trace SDK when OTEL_EXPORTER_OTLP_ENDPOINT is set: OTLP HTTP/protobuf, W3C propagators
+    tracing.ts                setupTracing (batch processor, identity resource, replaces a previous provider), tracingEnabled
+    tracing.cases.ts          Off: no provider, no propagator, no timer
+  metrics/                    OTel metric SDK under the same switch: periodic reader every 60 s, OTLP HTTP/protobuf
+    metrics.ts                setupMetrics, metricsEnabled, EXPORT_INTERVAL_MS
+    metrics.cases.ts          Off: no provider, no propagator, no timer
   contracttest/               Test helper: log lines through the logcheck binary on PATH
     contracttest.ts           findLogcheck, checkLines (one run over a temp file; throws with the report), LOGCHECK_INSTALL
     contracttest.cases.ts     No binary on PATH, first executable wins, a line with no newline throws before any run
@@ -80,6 +97,10 @@ src/
     harness/                  Checks on the test setup itself
       runtime.cases.ts        Fails when a lane runs under the other runtime
       entries.cases.ts        Fails when a cases file lacks its Bun or its Vitest entry
+    otel/                     What tracing, metrics and work share
+      otel.ts                 ENDPOINT_VAR, signalUrl, enabled, resourceFor, ensureContextManager, installDiagnostics (SDK errors as WARN lines)
+      shutdown.ts             Shutdown type, boundedShutdown (one stop, a timeout Failure past the bound)
+      otel.cases.ts           Resource attributes, the switch, diagnostics to lines, bounded shutdown
     itest/                    The integration lane's check that a test ran
       report.ts               readReport (JUnit of bun test and of Vitest), verdict (exit code, SKIP lines)
       report.cases.ts         Both report shapes, all skipped, one ran, failed run, no report
@@ -89,12 +110,16 @@ test/
   vitest.ts                   Vitest as a Suite
   helpers.ts                  withTempDir, withEnv, rejection; no runner import
   logs.ts                     Logging cases' shared parts: GOLDEN identity, fixed clock, capture, parse, one, cutParts
-  corpus.ts                   loadCorpus and corpusRunner: one case of contract/cases.json through a logger, lines returned
+  corpus.ts                   loadCorpus and corpusRunner: one case of contract/cases.json through a logger, units through work
+  otel.ts                     withTracer (in-memory SDK as the global provider), attrText, a fixed parent traceparent, closedEndpoint, countCalls
+  handles.ts                  countTimers: setTimeout and setInterval calls a body makes
   integration/
     contract.cases.ts         Each file under contract/ equals its source in ../d108
     contracttest.cases.ts     checkLines with shell-script logchecks (exit 0, 1, 2, killed, one run), then the real one
     logging.cases.ts          logcheck over the corpus and odd values; 8 processes on one file; a child's stdout, stderr, default file
     log-child.ts              The child process of logging.cases.ts: burst into a file, two lines by environment, flood a pipe
+    otel.cases.ts             Collector gets a 24-unit span tree and metrics, TRACEPARENT to a child; bounded shutdown on dead endpoints
+    otel-child.ts             The child process of otel.cases.ts: tree, stall, parent and inner modes
 ```
 <!-- END FILE TREE -->
 
