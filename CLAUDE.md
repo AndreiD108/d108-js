@@ -1,0 +1,133 @@
+# d108-js
+
+The JavaScript and TypeScript library of the d108 contract (`contract.md` in the private repo
+`AndreiD108/d108`), for Bun and Node: the npm package `@andreid108/d108`, one part per job,
+built in the order the contract's section 9 lists them and at parity with the Go library
+`d108-go`. This batch holds the parts that name the program and class its failures (`identity`,
+`failure`) and the per-app directories with atomic writes (`paths`, `atomicfile`).
+
+## Scope
+
+The whole package. No child maps.
+
+## File tree
+
+Use this tree as a map — scan it to find the parts your task touches, then go straight there.
+
+<!-- BEGIN FILE TREE -->
+```
+Makefile                      `help` first; `deps`, `lint`, the three test lanes, `sync-contract` (copies from ../d108)
+package.json                  @andreid108/d108: one `exports` entry per part, each a .ts file; exact dev pins
+tsconfig.json                 What bun init writes, plus erasableSyntaxOnly
+biome.json                    Recommended rules plus the two promise rules as errors; no formatter; leaves out the bad file
+bunfig.toml                   Exact pins, the 7-day release age, unit tests under src/, no .env loading
+bunfig.integration.toml       The integration lane's test root under Bun
+vitest.config.ts              Node unit lane: src/**/*.vitest.ts
+vitest.integration.config.ts  Node integration lane: test/integration/**/*.vitest.ts
+contract/                     Copies from ../d108; never edited here
+  cases.json                  The golden corpus of log lines
+  log-line.schema.json        The JSON schema of a log line
+  secrets.json                One secrets envelope with its inputs and plaintext
+lint/                         The check that Biome's promise rules ran
+  bad-promise.ts              Breaks both promise rules on purpose
+  probe.json                  Extends biome.json and takes the bad file in
+  probe.sh                    Fails make lint when Biome does not report both rules on the bad file
+scripts/
+  lane.ts                     Runs a lane under the runtime that starts it (bun test, or Vitest on Node); exit code from itest
+src/
+  identity/                   service.name, service.version, service.instance.id (ULID), pid, env prefix
+    identity.ts               Identity type, createIdentity (name check), envPrefix, envPrefixFor
+    identity.cases.ts         Fields, prefix rules, bad names throw
+    version.ts                Version: BUILD_VERSION define > git revision of the running checkout (-dirty) > dev; once per process
+    version.cases.ts          git status parsing table, stamp wins without asking git
+    ulid.ts                   newUlid: 48-bit time, 80 random bits, Crockford base32
+    ulid.cases.ts             The specification's time example, bit order, size limits
+  failure/                    Classed errors, the shared exit-code table 0–8 plus 130 and 143, the stderr envelope
+    failure.ts                Failure, registerClass (9–125), codeOf, toFailure, classOf, hasClass, exitCode, envelope, writeEnvelope, HANGUP_EXIT_CODE
+    failure.cases.ts          Table, class of plain, abort and timeout errors through cause chains, register limits, envelope shape
+  paths/                      The six per-app directories on Linux and macOS, env overrides
+    paths.ts                  pathsFor with the prefix option (no trailing underscore), testEnv; re-exports the Paths type
+    resolve.ts                Paths type; resolvePaths over an injected environment, platform, home and uid
+    paths.cases.ts            Defaults per platform, resolution order, process env through pathsFor, testEnv, prefix form
+  atomicfile/                 Temp file, sync and rename writes
+    atomicfile.ts             writeFileAtomic(path, data, mode); creates the parent 0700
+    atomicfile.cases.ts       Modes, overwrite, no temp left, target kept on failure, failed rename
+  internal/                   Not in `exports`
+    harness/                  Checks on the test setup itself
+      runtime.cases.ts        Fails when a lane runs under the other runtime
+      entries.cases.ts        Fails when a cases file lacks its Bun or its Vitest entry
+    itest/                    The integration lane's check that a test ran
+      report.ts               readReport (JUnit of bun test and of Vitest), verdict (exit code, SKIP lines)
+      report.cases.ts         Both report shapes, all skipped, one ran, failed run, no report
+test/
+  suite.ts                    Suite: the runner surface a cases file gets (describe, test, skipIf, expect matchers, runtime)
+  bun.ts                      bun:test as a Suite
+  vitest.ts                   Vitest as a Suite
+  helpers.ts                  withTempDir, withEnv, rejection; no runner import
+  integration/
+    contract.cases.ts         Each file under contract/ equals its source in ../d108
+```
+<!-- END FILE TREE -->
+
+`README.md` is one paragraph that lists the parts; a new part adds its name there.
+
+## Discipline
+
+- Source code files cap at ~500 lines (tests included). Split by concern if crossing.
+- Above rule applies even to files you have not authored yourself. If you touch it, you fix it.
+- A directory's listing — its files and its subdirectories with their one-liners — reads as the complete picture of one module at that level.
+- CLAUDE.md file trees mirror reality. Update the relevant CLAUDE.md in the same change as a file add/remove/rename/repurpose.
+- Tree descriptions: few words, elliptical, what the file is or a rough overview of its contents — not a sentence; ≤120 chars.
+- Directories with their own CLAUDE.md get a folder summary, not a recursive tree.
+- New dependencies: release at least 7 days old, project at least 1,000 GitHub stars and 6 months old. Otherwise write the code in this repo, or ask the user. Private and own repos exempt.
+
+## JS rules
+
+@~/.local/lib/d108/js-rules/kit.md
+
+## Parts
+
+- A part is the folder `src/<part>/`. Its public surface is the one file `package.json` names
+  under `exports` (`./<part>` to `./src/<part>/<part>.ts`); any other file in the folder is
+  internal, since a consumer cannot import a path `exports` does not list.
+- A new part adds its `exports` entry, its tree rows here and its name in `README.md`.
+- Exported names carry a `/** */` comment: an agent reads the API through LSP hover, and there
+  are no other usage docs.
+- The Go package of the same name in `../d108-go` is the model for behaviour and for which
+  cases are tested. The API is TypeScript's own shape: options objects, a thrown `TypeError` or
+  `RangeError` where Go panics, `Error.cause` where Go wraps.
+
+## Tests
+
+- Every `x.cases.ts` exports `cases(suite: Suite)` and has two four-line entries beside it,
+  `x.test.ts` (Bun) and `x.vitest.ts` (Node), which this map does not list
+  (`.claude-md-ignore`). Copy a neighbour's pair for a new cases file; the unit lane fails
+  while one of the two is missing.
+- `test/suite.ts` names what a case may use from a runner. To add a matcher or a hook, add it
+  to `Suite` and run `make lint`: `test/bun.ts` and `test/vitest.ts` assign each runner to the
+  type with no cast, so `tsc` fails when either runner lacks it. Do not add a cast there.
+- Under `bun test` every test file shares one process and one copy of each module; under Vitest
+  each file gets its own. A case that changes module state (`registerClass`) must pass both
+  ways.
+- An integration case skips with `test.skipIf(<what is absent>)` and names what is missing in
+  its own name or a `describe` around it: `"… [missing: logcheck on PATH]"`.
+
+## Contract
+
+- The files under `contract/` are copies; edit the sources in `../d108` and run
+  `make sync-contract`. The integration lane fails while one differs.
+- This package is public (MIT); the contract repo `d108` is private. Nothing here imports it:
+  reads of `../d108` live in `test/integration/` and skip when the checkout is absent.
+- Releases are plain tags `vX.Y.Z` on `main`; none exists yet.
+- `service.version` (contract section 9.4) in JS: the `BUILD_VERSION` the app's build defines;
+  without it the git revision of the checkout the entry script is in, `-dirty` with changes;
+  else `dev`. Go's module-version step has no counterpart.
+
+## Make and test lanes
+
+- `make` with no target prints the targets (`help` is first): `deps`, `lint`, `test`,
+  `test-node`, `test-integration`, `sync-contract`. No build, no install: a release is a tag.
+- `test-integration` runs `test/integration/` under Bun and then under Node, each through
+  `scripts/lane.ts`, which fails the lane when every test skipped.
+- Tests never touch the user's real config, data or logs: set the `<APP>_*_DIR` variables under
+  a temp dir (`testEnv` from `paths`, `withEnv` and `withTempDir` from `test/helpers.ts`).

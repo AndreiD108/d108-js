@@ -1,0 +1,3 @@
+# The two thin entries beside every *.cases.ts file (see "Tests" in CLAUDE.md).
+*.test.ts
+*.vitest.ts

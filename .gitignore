@@ -1,0 +1,10 @@
+node_modules/
+bin/
+dist/
+.env
+.env.*
+*.tsbuildinfo
+test-results/
+playwright-report/
+.DS_Store
+.claude/work/

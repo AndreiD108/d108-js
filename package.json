@@ -1,0 +1,18 @@
+{
+  "name": "@andreid108/d108",
+  "description": "The JavaScript and TypeScript library of the d108 contract, for Bun and Node",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./identity": "./src/identity/identity.ts",
+    "./failure": "./src/failure/failure.ts",
+    "./paths": "./src/paths/paths.ts",
+    "./atomicfile": "./src/atomicfile/atomicfile.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
