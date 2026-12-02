@@ -14,6 +14,9 @@ export type Matchers = {
 	toHaveLength(expected: number): void;
 	toBeInstanceOf(expected: new (...args: never[]) => unknown): void;
 	toBeUndefined(): void;
+	toBeGreaterThan(expected: number | bigint): void;
+	toBeGreaterThanOrEqual(expected: number | bigint): void;
+	toBeLessThanOrEqual(expected: number | bigint): void;
 	toThrow(expected?: RegExp | string): void;
 };
 

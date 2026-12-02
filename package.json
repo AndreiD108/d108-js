@@ -7,7 +7,9 @@
     "./identity": "./src/identity/identity.ts",
     "./failure": "./src/failure/failure.ts",
     "./paths": "./src/paths/paths.ts",
-    "./atomicfile": "./src/atomicfile/atomicfile.ts"
+    "./atomicfile": "./src/atomicfile/atomicfile.ts",
+    "./logging": "./src/logging/logging.ts",
+    "./contracttest": "./src/contracttest/contracttest.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

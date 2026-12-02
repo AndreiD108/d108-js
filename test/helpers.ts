@@ -13,8 +13,8 @@ export async function withTempDir(body: (dir: string) => Promise<void>): Promise
 	}
 }
 
-/** Runs body with the variables set in process.env (undefined removes one) and puts the old values back. */
-export function withEnv(vars: Record<string, string | undefined>, body: () => void): void {
+/** Runs body with the variables set in process.env (undefined removes one), puts the old values back and returns what body returned. */
+export function withEnv<T>(vars: Record<string, string | undefined>, body: () => T): T {
 	const before = new Map<string, string | undefined>();
 	for (const [name, value] of Object.entries(vars)) {
 		before.set(name, process.env[name]);
@@ -22,7 +22,7 @@ export function withEnv(vars: Record<string, string | undefined>, body: () => vo
 		else process.env[name] = value;
 	}
 	try {
-		body();
+		return body();
 	} finally {
 		for (const [name, value] of before) {
 			if (value === undefined) delete process.env[name];
