@@ -12,7 +12,9 @@
     "./contracttest": "./src/contracttest/contracttest.ts",
     "./work": "./src/work/work.ts",
     "./tracing": "./src/tracing/tracing.ts",
-    "./metrics": "./src/metrics/metrics.ts"
+    "./metrics": "./src/metrics/metrics.ts",
+    "./lifecycle": "./src/lifecycle/lifecycle.ts",
+    "./lifecycletest": "./src/lifecycletest/lifecycletest.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

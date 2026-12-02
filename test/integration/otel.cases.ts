@@ -1,38 +1,23 @@
 // Tracing, metrics and units of work against a real OTLP HTTP receiver (the collector binary),
 // in a child process on this lane's runtime and as a compiled Bun binary, and shutdown against
 // endpoints that refuse or never answer.
-import { spawn, spawnSync } from "node:child_process";
-import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { connect, createServer, type Server, type Socket } from "node:net";
-import { delimiter, join } from "node:path";
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkLines, findLogcheck } from "../../src/contracttest/contracttest.ts";
+import { compileWithBun, onPath, silentServer } from "../children.ts";
 import { withTempDir } from "../helpers.ts";
 import { NO_LOG_ENV, type Parsed, parse } from "../logs.ts";
 import { closedEndpoint, PARENT, PARENT_SPAN, PARENT_TRACE } from "../otel.ts";
 import type { Suite } from "../suite.ts";
 
 const CHILD = fileURLToPath(new URL("./otel-child.ts", import.meta.url));
-const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const SERVER_KIND = 2;
 const INTERNAL_KIND = 1;
 /** A child still running after this is killed, so a hung shutdown fails its case instead of outliving the lane. */
 const CHILD_DEADLINE_MS = 25_000;
-
-function onPath(name: string): string | undefined {
-	for (const dir of (process.env.PATH ?? "").split(delimiter)) {
-		if (dir === "") continue;
-		try {
-			const path = join(dir, name);
-			if (!statSync(path).isFile()) continue;
-			accessSync(path, constants.X_OK);
-			return path;
-		} catch {
-			// Not in this folder.
-		}
-	}
-	return undefined;
-}
 
 type Exit = { code: number | null; lines: string[]; stderr: string; ms: number };
 
@@ -62,10 +47,7 @@ const here = (...args: string[]) => [process.execPath, CHILD, ...args];
 
 /** The child compiled with bun build --compile into dir. */
 function compiledChild(dir: string): string {
-	const out = join(dir, "otel-child");
-	const build = spawnSync(onPath("bun") as string, ["build", "--compile", CHILD, "--outfile", out], { cwd: REPO, encoding: "utf8" });
-	if (build.status !== 0) throw new Error(`bun build --compile failed: ${build.stderr}`);
-	return out;
+	return compileWithBun(CHILD, join(dir, "otel-child"));
 }
 
 /** How a case starts the child: on this lane's runtime, or as a compiled Bun binary. */
@@ -178,22 +160,6 @@ function point(metrics: Parsed[], name: string): Parsed | undefined {
 	const metric = metrics.find((m) => m.name === name);
 	const data = (metric?.sum ?? metric?.histogram) as { dataPoints: Parsed[] } | undefined;
 	return data?.dataPoints[0];
-}
-
-/** A server that accepts connections and never answers. */
-async function silentServer(): Promise<{ server: Server; endpoint: string; close: () => Promise<void> }> {
-	const sockets: Socket[] = [];
-	const server = createServer((socket) => sockets.push(socket));
-	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-	const { port } = server.address() as { port: number };
-	return {
-		server,
-		endpoint: `http://127.0.0.1:${port}`,
-		close: () => {
-			for (const socket of sockets) socket.destroy();
-			return new Promise((resolve) => server.close(() => resolve()));
-		},
-	};
 }
 
 export function cases({ describe, test, expect }: Suite): void {

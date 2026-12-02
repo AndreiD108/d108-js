@@ -5,8 +5,9 @@ The JavaScript and TypeScript library of the d108 contract (`contract.md` in the
 built in the order the contract's section 9 lists them and at parity with the Go library
 `d108-go`. So far: the parts that name the program and class its failures (`identity`,
 `failure`), the per-app directories with atomic writes (`paths`, `atomicfile`), the log line
-(`logging`), the unit of work with tracing and metrics (`work`, `tracing`, `metrics`) and the
-test helper that runs `logcheck` over lines (`contracttest`).
+(`logging`), the unit of work with tracing and metrics (`work`, `tracing`, `metrics`), the
+process owner with its in-process test runner (`lifecycle`, `lifecycletest`) and the test
+helper that runs `logcheck` over lines (`contracttest`).
 
 ## Scope
 
@@ -90,6 +91,18 @@ src/
   metrics/                    OTel metric SDK under the same switch: periodic reader every 60 s, OTLP HTTP/protobuf
     metrics.ts                setupMetrics, metricsEnabled, EXPORT_INTERVAL_MS
     metrics.cases.ts          Off: no provider, no propagator, no timer
+  lifecycle/                  run owns the process: process.start, signals, stop steps, tasks, grace, heartbeat, crash path, exit
+    lifecycle.ts              Public file: run, RunOptions; re-exports App, AppFn, Reason and the constants
+    sequence.ts               Sequence: causes, tasks, stop steps in reverse, grace and forcing, flush bound, process.stop and crash lines
+    start.ts                  commandArgs (redactFlags), writeStart: the process.start line
+    console.ts                routeConsole: console.debug/log/info/warn/error as log lines, an Error as exception.*
+    crash.ts                  catchCrashes (uncaughtException, unhandledRejection), writeCrash with its stderr fallback
+    signals.ts                watchSignals (SIGINT 130, SIGTERM 143, SIGHUP 129, a later one forces), heartbeat
+    state.ts                  runGuard: whether run was called in this process
+    lifecycle.cases.ts        Redaction table, forcing and flush cuts, flush bound, heartbeat, crash line and fallback, console
+  lifecycletest/              The stop sequence in-process for service tests: exit code, reason, failed steps, lines
+    lifecycletest.ts          runInProcess: no signals, SDKs, heartbeat, crash handlers or exit; console routed while it runs
+    lifecycletest.cases.ts    Order, redaction, failed steps, task errors, grace, concurrent lines, late causes; runs for logcheck
   contracttest/               Test helper: log lines through the logcheck binary on PATH
     contracttest.ts           findLogcheck, checkLines (one run over a temp file; throws with the report), LOGCHECK_INSTALL
     contracttest.cases.ts     No binary on PATH, first executable wins, a line with no newline throws before any run
@@ -113,6 +126,7 @@ test/
   corpus.ts                   loadCorpus and corpusRunner: one case of contract/cases.json through a logger, units through work
   otel.ts                     withTracer (in-memory SDK as the global provider), attrText, a fixed parent traceparent, closedEndpoint, countCalls
   handles.ts                  countTimers: setTimeout and setInterval calls a body makes
+  children.ts                 onPath, compileWithBun, silentServer (accepts, never answers): for cases that start children
   integration/
     contract.cases.ts         Each file under contract/ equals its source in ../d108
     contracttest.cases.ts     checkLines with shell-script logchecks (exit 0, 1, 2, killed, one run), then the real one
@@ -120,6 +134,8 @@ test/
     log-child.ts              The child process of logging.cases.ts: burst into a file, two lines by environment, flood a pipe
     otel.cases.ts             Collector gets a 24-unit span tree and metrics, TRACEPARENT to a child; bounded shutdown on dead endpoints
     otel-child.ts             The child process of otel.cases.ts: tree, stall, parent and inner modes
+    lifecycle.cases.ts        run per scenario in a child: exits, signals, forcing, flush bounds, crash path, compiled crash stack
+    lifecycle-child.ts        The child process of lifecycle.cases.ts: one scenario by D108_LIFECYCLE_SCENARIO
 ```
 <!-- END FILE TREE -->
 
