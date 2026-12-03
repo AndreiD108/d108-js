@@ -11,7 +11,7 @@ helper that runs `logcheck` over lines (`contracttest`).
 
 ## Scope
 
-The whole package. No child maps.
+The whole package. Child maps: `src/logging/`, `src/cli/`.
 
 ## File tree
 
@@ -55,26 +55,7 @@ src/
   atomicfile/                 Temp file, sync and rename writes
     atomicfile.ts             writeFileAtomic(path, data, mode); creates the parent 0700
     atomicfile.cases.ts       Modes, overwrite, no temp left, target kept on failure, failed rename
-  logging/                    The contract's log line: output and level from the environment, JSON or text, dated files, 64 KiB limit
-    logging.ts                Public file: createLogger, resolveLogSettings, checkLogSettings; re-exports context, flatten, runtimeInfo, limits
-    logger.ts                 Logger type and options; buildLogger over an injected System; fixed keys, attribute layers, log.fallback; never throws
-    logger.cases.ts           Line bytes, severities, event, with, span ids, level variables, bad settings, text on stderr, fallback, runtime
-    line.ts                   Line (ordered keys), key rules (attr.<key>, 128 bytes, last wins), Error as exception.* with cause chain, flatten
-    value.ts                  shapeOf: what each JS value becomes (scalar, members, array, error, nothing); JSON text of arrays; cycles and depth
-    value.cases.ts            One case per kind of value, the key rules, errors and their cause chains
-    truncate.ts               64 KiB limit: longest string cut in the middle with the sentinel, 256-byte floor, UTF-8 boundaries
-    truncate.cases.ts         Longest first, ties, each value once, 2- and 4-byte characters, a line that cannot fit, sentinel digits
-    text.ts                   Text rendering for stderr: local time, severity, event or body, key=value, long values on own lines
-    files.ts                  Sinks, all synchronous: WriterSink, FdSink (EAGAIN wait), FileSink (dated files, cap, log.capped, log.dropped, retention)
-    files.cases.ts            Rollover and modes, size cap, dropped count, short write, retention; FdSink short writes and EAGAIN
-    output.ts                 Settings and resolveSettings: LOG_OUTPUT and LOG_LEVEL order, journal and container detection, usage Failure
-    output.cases.ts           Variable order, identity prefix, journal and container detection over temp files, bad values, testEnv
-    context.ts                AsyncLocalStorage carrier: withAttrs, AttrSet and withAttrSet, currentAttrs, withLogger, currentLogger
-    context.cases.ts          Precedence record > unit > logger, nested sets, 8 parallel units over await and timers, withLogger
-    golden.cases.ts           The corpus's 16 cases: each written line equals the expected object
-    clock.ts                  Nanosecond clock (wall millisecond plus monotonic digits), timestamp, utcDate, parseInstant
-    clock.cases.ts            Timestamp format, UTC date, anchoring again after a sleep or a clock change
-    runtime.ts                runtimeInfo: bun before node, for process.runtime.*
+  logging/                    The contract's log line: outputs, levels, JSON or text, dated files, 64 KiB — see src/logging/CLAUDE.md
   work/                       Unit of work: command.run, request.handled, the Hono middleware, a span per unit, TRACEPARENT, job.progress
     work.ts                   Public file: re-exports command, request, add, httpUnit, childEnv, Progress and their constants
     unit.ts                   command and request (callback units in the span and an AttrSet), add, outcome, span attributes equal the line
@@ -103,6 +84,14 @@ src/
   lifecycletest/              The stop sequence in-process for service tests: exit code, reason, failed steps, lines
     lifecycletest.ts          runInProcess: no signals, SDKs, heartbeat, crash handlers or exit; console routed while it runs
     lifecycletest.cases.ts    Order, redaction, failed steps, task errors, grace, concurrent lines, late causes; runs for logcheck
+  cli/                        CLI kit over commander: tree, execute, formats, envelope, help, secret prompt — see src/cli/CLAUDE.md
+  clitest/                    Test runner for a tree: exit code, stdout, stderr, decoded and raw log lines
+    clitest.ts                runCli(root, args, {stdin, env, signal})
+    clitest.cases.ts          env set and put back, raw lines, a non-Failure throw passes through
+  doctor/                     The report behind every doctor command: program, logging, telemetry, added sections
+    doctor.ts                 addSection, buildReport, reportText, reportJson (ordered); agent probe on 127.0.0.1:4318
+    agentprobe.ts             dial: the probe's TCP connect (1 s bound); replaceDial for unit tests
+    doctor.cases.ts           Go's doctor_test: logging from env or the logger in scope, fallback, telemetry, sections, text and JSON
   contracttest/               Test helper: log lines through the logcheck binary on PATH
     contracttest.ts           findLogcheck, checkLines (one run over a temp file; throws with the report), LOGCHECK_INSTALL
     contracttest.cases.ts     No binary on PATH, first executable wins, a line with no newline throws before any run
@@ -121,12 +110,13 @@ test/
   suite.ts                    Suite: the runner surface a cases file gets (describe, test, skipIf, expect matchers, runtime)
   bun.ts                      bun:test as a Suite
   vitest.ts                   Vitest as a Suite
-  helpers.ts                  withTempDir, withEnv, rejection; no runner import
+  helpers.ts                  withTempDir, withEnv, withEnvAsync, rejection; no runner import
   logs.ts                     Logging cases' shared parts: GOLDEN identity, fixed clock, capture, parse, one, cutParts
   corpus.ts                   loadCorpus and corpusRunner: one case of contract/cases.json through a logger, units through work
   otel.ts                     withTracer (in-memory SDK as the global provider), attrText, a fixed parent traceparent, closedEndpoint, countCalls
   handles.ts                  countTimers: setTimeout and setInterval calls a body makes
   children.ts                 onPath, compileWithBun, silentServer (accepts, never answers): for cases that start children
+  clitree.ts                  The sample tool of the CLI cases (Go's cli_test tree): SAMPLE_ID, sampleTree
   integration/
     contract.cases.ts         Each file under contract/ equals its source in ../d108
     contracttest.cases.ts     checkLines with shell-script logchecks (exit 0, 1, 2, killed, one run), then the real one
@@ -136,6 +126,9 @@ test/
     otel-child.ts             The child process of otel.cases.ts: tree, stall, parent and inner modes
     lifecycle.cases.ts        run per scenario in a child: exits, signals, forcing, flush bounds, crash path, compiled crash stack
     lifecycle-child.ts        The child process of lifecycle.cases.ts: one scenario by D108_LIFECYCLE_SCENARIO
+    cli.cases.ts              Sample tree under run in a child and compiled: exits, envelopes, SIGINT, 4 MiB; secret on a pty; probe
+    cli-child.ts              The child process of cli.cases.ts: the sample tree under run plus big, hold, secret-hold
+    cli-pty-driver.ts         Bun-only driver: runs a child on a pseudo-terminal, types keys, reads echo with stty
 ```
 <!-- END FILE TREE -->
 
@@ -160,7 +153,7 @@ test/
 - A part is the folder `src/<part>/`. Its public surface is the one file `package.json` names
   under `exports` (`./<part>` to `./src/<part>/<part>.ts`); any other file in the folder is
   internal, since a consumer cannot import a path `exports` does not list.
-- A new part adds its `exports` entry, its tree rows here and its name in `README.md`.
+- A new part adds its `exports` entry, its tree rows (here, or in its folder's child map) and its name in `README.md`.
 - Exported names carry a `/** */` comment: an agent reads the API through LSP hover, and there
   are no other usage docs.
 - The Go package of the same name in `../d108-go` is the model for behaviour and for which

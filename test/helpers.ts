@@ -31,6 +31,24 @@ export function withEnv<T>(vars: Record<string, string | undefined>, body: () =>
 	}
 }
 
+/** withEnv for an async body: the variables stay set until its promise settles. */
+export async function withEnvAsync<T>(vars: Record<string, string | undefined>, body: () => Promise<T>): Promise<T> {
+	const before = Object.fromEntries(Object.keys(vars).map((name) => [name, process.env[name]]));
+	setVars(vars);
+	try {
+		return await body();
+	} finally {
+		setVars(before);
+	}
+}
+
+function setVars(vars: Record<string, string | undefined>): void {
+	for (const [name, value] of Object.entries(vars)) {
+		if (value === undefined) delete process.env[name];
+		else process.env[name] = value;
+	}
+}
+
 /** Returns what the promise rejects with; throws when it resolves. */
 export async function rejection(promise: Promise<unknown>): Promise<unknown> {
 	try {
