@@ -8,6 +8,7 @@ import {
 	type FailureClass,
 	HANGUP_EXIT_CODE,
 	hasClass,
+	httpStatus,
 	registerClass,
 	toFailure,
 	writeEnvelope,
@@ -153,6 +154,26 @@ export function cases({ describe, test, expect }: Suite): void {
 			const chunks: string[] = [];
 			writeEnvelope({ write: (chunk) => chunks.push(chunk) }, new Failure("auth", "token rejected", "run login"));
 			expect(chunks).toEqual(['{"class":"auth","message":"token rejected","next_step":"run login"}\n']);
+		});
+
+		test("the HTTP status of each class; internal, ok and app classes are 500", () => {
+			const table: [FailureClass, number][] = [
+				["usage", 400],
+				["auth", 401],
+				["permission", 403],
+				["not_found", 404],
+				["conflict", 409],
+				["cancelled", 499],
+				["remote", 502],
+				["terminated", 503],
+				["timeout", 504],
+				["internal", 500],
+				["an_app_class", 500],
+			];
+			for (const [cls, status] of table) expect([cls, httpStatus(new Failure(cls, "m", "n"))]).toEqual([cls, status]);
+			expect(httpStatus(undefined)).toBe(500);
+			expect(httpStatus(new Error("plain"))).toBe(500);
+			expect(httpStatus(new Error("wrapped", { cause: new Failure("not_found", "m", "n") }))).toBe(404);
 		});
 	});
 }

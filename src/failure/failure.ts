@@ -127,6 +127,27 @@ export function exitCode(thrown: unknown): number {
 	return codeOf(classOf(thrown));
 }
 
+const statuses = new Map<string, number>([
+	["usage", 400],
+	["auth", 401],
+	["permission", 403],
+	["not_found", 404],
+	["conflict", 409],
+	["cancelled", 499],
+	["remote", 502],
+	["terminated", 503],
+	["timeout", 504],
+]);
+
+/**
+ * Returns the HTTP status a server answers with for anything thrown, by its class: usage 400,
+ * auth 401, permission 403, not_found 404, conflict 409, cancelled 499, remote 502, terminated
+ * 503, timeout 504. Internal, ok (a thrown null or undefined) and app classes are 500.
+ */
+export function httpStatus(thrown: unknown): number {
+	return statuses.get(classOf(thrown)) ?? 500;
+}
+
 /**
  * Returns the one-line JSON error envelope of contract.md section 9.2, with its newline:
  * {"class","message","next_step","details"}. When one detail is a value JSON cannot hold (a

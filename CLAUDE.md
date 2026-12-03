@@ -6,12 +6,14 @@ built in the order the contract's section 9 lists them and at parity with the Go
 `d108-go`. So far: the parts that name the program and class its failures (`identity`,
 `failure`), the per-app directories with atomic writes (`paths`, `atomicfile`), the log line
 (`logging`), the unit of work with tracing and metrics (`work`, `tracing`, `metrics`), the
-process owner with its in-process test runner (`lifecycle`, `lifecycletest`) and the test
-helper that runs `logcheck` over lines (`contracttest`).
+process owner with its in-process test runner (`lifecycle`, `lifecycletest`), the CLI kit
+(`cli`, `clitest`, `doctor`), settings and secrets (`config`, `secrets`), the daemon's socket
+and HTTP server (`socket`, `httpserver`) and the test helper that runs `logcheck` over lines
+(`contracttest`).
 
 ## Scope
 
-The whole package. Child maps: `src/logging/`, `src/cli/`, `src/config/`.
+The whole package. Child maps: `src/logging/`, `src/work/`, `src/lifecycle/`, `src/cli/`, `src/config/`, `src/httpserver/`.
 
 ## File tree
 
@@ -56,31 +58,14 @@ src/
     atomicfile.ts             writeFileAtomic(path, data, mode); creates the parent 0700
     atomicfile.cases.ts       Modes, overwrite, no temp left, target kept on failure, failed rename
   logging/                    The contract's log line: outputs, levels, JSON or text, dated files, 64 KiB — see src/logging/CLAUDE.md
-  work/                       Unit of work: command.run, request.handled, the Hono middleware, a span per unit, TRACEPARENT, job.progress
-    work.ts                   Public file: re-exports command, request, add, httpUnit, childEnv, Progress and their constants
-    unit.ts                   command and request (callback units in the span and an AttrSet), add, outcome, span attributes equal the line
-    unit.cases.ts             Outcomes and exit codes, logger from withLogger, TRACEPARENT parent, active span parent, roots, span attributes
-    http.ts                   httpUnit: Hono middleware; traceparent header, Caller-Id, route pattern, exception to 500, client gone
-    http.cases.ts             Route patterns, exceptions, HTTPException, 5xx, abort, 404, trace header, span name, 24 requests at once
-    env.ts                    childEnv: TRACEPARENT and TRACESTATE of the active span for a child process
-    env.cases.ts              No span gives nothing; sampled and unsampled spans, trace state
-    progress.ts               Progress: job.progress every total/20, every 10 s, at the total; ULID job.id
-    progress.cases.ts         Twentieths, last item, small and unknown totals, the interval on a hand clock
+  work/                       Unit of work: command.run, request.handled, Hono middleware, spans, job.progress — see src/work/CLAUDE.md
   tracing/                    OTel trace SDK when OTEL_EXPORTER_OTLP_ENDPOINT is set: OTLP HTTP/protobuf, W3C propagators
     tracing.ts                setupTracing (batch processor, identity resource, replaces a previous provider), tracingEnabled
     tracing.cases.ts          Off: no provider, no propagator, no timer
   metrics/                    OTel metric SDK under the same switch: periodic reader every 60 s, OTLP HTTP/protobuf
     metrics.ts                setupMetrics, metricsEnabled, EXPORT_INTERVAL_MS
     metrics.cases.ts          Off: no provider, no propagator, no timer
-  lifecycle/                  run owns the process: process.start, signals, stop steps, tasks, grace, heartbeat, crash path, exit
-    lifecycle.ts              Public file: run, RunOptions; re-exports App, AppFn, Reason and the constants
-    sequence.ts               Sequence: causes, tasks, stop steps in reverse, grace and forcing, flush bound, process.stop and crash lines
-    start.ts                  commandArgs (redactFlags), writeStart: the process.start line
-    console.ts                routeConsole: console.debug/log/info/warn/error as log lines, an Error as exception.*
-    crash.ts                  catchCrashes (uncaughtException, unhandledRejection), writeCrash with its stderr fallback
-    signals.ts                watchSignals (SIGINT 130, SIGTERM 143, SIGHUP 129, a later one forces), heartbeat
-    state.ts                  runGuard: whether run was called in this process
-    lifecycle.cases.ts        Redaction table, forcing and flush cuts, flush bound, heartbeat, crash line and fallback, console
+  lifecycle/                  run owns the process: start, signals, stop steps, grace, crash path, exit — see src/lifecycle/CLAUDE.md
   lifecycletest/              The stop sequence in-process for service tests: exit code, reason, failed steps, lines
     lifecycletest.ts          runInProcess: no signals, SDKs, heartbeat, crash handlers or exit; console routed while it runs
     lifecycletest.cases.ts    Order, redaction, failed steps, task errors, grace, concurrent lines, late causes; runs for logcheck
@@ -98,6 +83,12 @@ src/
     crypto.ts                 seal and open: HKDF-SHA256 key, AES-256-GCM envelope; FormatError, OpenError
     machine.ts                readMachineId (/etc/machine-id, ioreg IOPlatformUUID), replaceMachineReader, normalize
     secrets.cases.ts          Go's secrets_test: round trip, modes, machines, peppers, damage, concurrency, doctor, golden
+  socket/                     A daemon's Unix socket and the client's connection: 0700 dir, 0600 socket, owner checks
+    socket.ts                 Public file: socketPath; re-exports listenSocket, checkSocket, dialSocket, socketAgent, socketFetch
+    check.ts                  Path length (sun_path), owner and directory checks, fs failures; replaceOwner test hook
+    listen.ts                 listenSocket: dir 0700, <path>.lock start lock, stale socket removed by rename + inode check, live refused
+    dial.ts                   checkSocket, dialSocket, socketAgent (node:http Agent), socketFetch (Bun fetch unix); no daemon names start
+  httpserver/                 HTTP server over Hono, Bun and Node entries: healthz, envelopes, CORS, TCP or socket — see src/httpserver/CLAUDE.md
   contracttest/               Test helper: log lines through the logcheck binary on PATH
     contracttest.ts           findLogcheck, checkLines (one run over a temp file; throws with the report), LOGCHECK_INSTALL
     contracttest.cases.ts     No binary on PATH, first executable wins, a line with no newline throws before any run
@@ -138,6 +129,13 @@ test/
     cli-pty-driver.ts         Bun-only driver: runs a child on a pseudo-terminal, types keys, reads echo with stty
     secrets.cases.ts          two processes' first saves at once end with one key
     secrets-child.ts          The child process of secrets.cases.ts: one save at a given start time
+    socket.cases.ts           listenSocket and dial on real sockets: modes, stale, live, two at once, other owner, long path, no daemon
+    httpserver.cases.ts       Each entry over TCP and socket: case set, upload limit, stream stop, drain; children under run, compiled
+    httpserver-wire.ts        node:http client and paced upload, liveApi (cookies, upload, events, gate), child start, log reading
+    httpserver-child.ts       The child process of httpserver.cases.ts: a server under run on the entry and socket the env names
+    httpserver-page.ts        Bun-only routes for the child: the imported page
+    page/
+      index.html              The page fixture served from Bun.serve routes
 ```
 <!-- END FILE TREE -->
 

@@ -19,7 +19,12 @@
     "./clitest": "./src/clitest/clitest.ts",
     "./doctor": "./src/doctor/doctor.ts",
     "./config": "./src/config/config.ts",
-    "./secrets": "./src/secrets/secrets.ts"
+    "./secrets": "./src/secrets/secrets.ts",
+    "./socket": "./src/socket/socket.ts",
+    "./httpserver": {
+      "bun": "./src/httpserver/bun.ts",
+      "default": "./src/httpserver/node.ts"
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -29,6 +34,7 @@
   },
   "dependencies": {
     "@commander-js/extra-typings": "15.1.0",
+    "@hono/node-server": "2.1.11",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/context-async-hooks": "3.1.1",
     "@opentelemetry/core": "3.1.1",

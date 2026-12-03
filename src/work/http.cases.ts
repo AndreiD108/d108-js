@@ -81,9 +81,28 @@ export function cases({ describe, test, expect }: Suite): void {
 			app.get("/str", () => {
 				throw "plain";
 			});
-			expect((await app.request("/str")).status).toBe(500);
+			const res = await app.request("/str");
+			expect(res.status).toBe(500);
+			expect(res.headers.get("content-type")).toBe("application/json");
+			expect(await res.json()).toEqual({
+				class: "internal",
+				message: "unexpected internal error",
+				next_step: "rerun once; if it repeats, report it with the command line and this error",
+			});
 			const run = parse(lines.at(-1) as string);
 			expect([run["http.response.status_code"], run.outcome, run["exception.message"]]).toEqual([500, "error", "thrown: plain"]);
+		});
+
+		test("an error onError answers below 500 is a response: outcome ok, no exception", async () => {
+			const { log, lines } = capture();
+			const app = appWith(log);
+			app.onError((_, c) => c.text("gone", 404));
+			app.get("/gone", () => {
+				throw new Error("not here");
+			});
+			expect((await app.request("/gone")).status).toBe(404);
+			const run = parse(lines.at(-1) as string);
+			expect([run.severity_text, run.outcome, run["exception.type"], run["error.type"]]).toEqual(["INFO", "ok", undefined, undefined]);
 		});
 
 		test("a thrown value with no string form is answered with 500 and logged", async () => {
