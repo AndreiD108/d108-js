@@ -19,6 +19,7 @@ import { pathsFor } from "@andreid108/d108/paths";
 import { openSecrets } from "@andreid108/d108/secrets";
 import { checkSocket, socketAgent, socketFetch, socketPath } from "@andreid108/d108/socket";
 import { tracingEnabled } from "@andreid108/d108/tracing";
+import { createUpdater, updateCommands, updateSettings } from "@andreid108/d108/updater";
 import { add } from "@andreid108/d108/work";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -31,6 +32,7 @@ const schema = z.object({
 	greeting: z.string().default("hello"),
 	server: z.object({ name: z.string().default("kitdemo") }),
 	timeout: duration().default(1000),
+	update: updateSettings(),
 });
 
 export function settings() {
@@ -67,9 +69,18 @@ export function preload(): void {
 	addSection("kitdemo", () => [{ key: "runtime", value: runtime() }]);
 }
 
+function updateSettingsOrNone() {
+	try {
+		return settings().update;
+	} catch {
+		return undefined;
+	}
+}
+
 // The run's handle reaches the serve command here; undefined outside run (in runCli).
 export function buildTree(app?: App) {
 	const top = root(id, { summary: "a consumer of the kit" });
+	updateCommands(top, createUpdater(id, { repo: "owner/demo", defaultMode: "manual", settings: updateSettingsOrNone() }));
 
 	leaf(top, "check", "load settings, round-trip a secret, write a data file").action(async () => {
 		const cfg = settings();

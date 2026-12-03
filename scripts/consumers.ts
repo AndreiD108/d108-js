@@ -169,9 +169,16 @@ async function scenario(way: Way): Promise<void> {
 	record(
 		c,
 		"doctor",
-		doctor.status === 0 && report?.settings?.greeting?.value === "from-file" && report?.secrets !== undefined && report?.kitdemo?.runtime?.value === way.runtime,
+		doctor.status === 0 && report?.settings?.greeting?.value === "from-file" && report?.secrets !== undefined && report?.kitdemo?.runtime?.value === way.runtime &&
+			report?.update?.["update.mode"]?.value === "manual",
 		doctor.status === 0 ? `sections ${Object.keys(report ?? {}).join(", ")}` : `exit ${doctor.status}\n${doctor.stderr}`,
 	);
+
+	// Not run from an installed release: the updater refuses and names install.sh.
+	const update = runWay(way, ["update", "--check"], env);
+	const conflict = exitCode(new Failure("conflict", "x", "y"));
+	const updateOk = update.status === conflict && String(json(update.stderr)?.next_step ?? "").includes("install.sh");
+	record(c, "update outside an install", updateOk, updateOk ? `exit ${conflict}` : `exit ${update.status} (want ${conflict})\n${update.stderr}`);
 
 	const early = runWay(way, ["client", "hello"], env);
 	const remote = json(early.stderr);

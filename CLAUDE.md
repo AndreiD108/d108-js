@@ -8,8 +8,8 @@ built in the order the contract's section 9 lists them and at parity with the Go
 (`logging`), the unit of work with tracing and metrics (`work`, `tracing`, `metrics`), the
 process owner with its in-process test runner (`lifecycle`, `lifecycletest`), the CLI kit
 (`cli`, `clitest`, `doctor`), settings and secrets (`config`, `secrets`), the daemon's socket
-and HTTP server (`socket`, `httpserver`) and the test helper that runs `logcheck` over lines
-(`contracttest`).
+and HTTP server (`socket`, `httpserver`), the updater of an app installed from release
+tarballs (`updater`) and the test helper that runs `logcheck` over lines (`contracttest`).
 
 ## Scope
 
@@ -95,6 +95,14 @@ src/
     listen.ts                 listenSocket: dir 0700, <path>.lock start lock, stale socket removed by rename + inode check, live refused
     dial.ts                   checkSocket, dialSocket, socketAgent (node:http Agent), socketFetch (Bun fetch unix); no daemon names start
   httpserver/                 HTTP server over Hono, Bun and Node entries: healthz, envelopes, CORS, TCP or socket — see src/httpserver/CLAUDE.md
+  updater/                    Updates a tarball-installed app with no root, auto or manual: versions/<tag> beside, a current link
+    updater.ts                createUpdater (check, update, start, history), updateSettings; the install layout in its head comment
+    feed.ts                   Releases feed: release, asset name per OS and arch, SHA256SUMS, download; token to the API only
+    layout.ts                 Install folder: versions, current link switch, versions/.lock (guarded break), downloads, prune, history
+    command.ts                updateCommands: `update [version] [--check]`, `updates history`
+    updater.cases.ts          Check table, asset names, each failed step leaves the install, token, mode, interval, auto loop
+    layout.cases.ts           Running version via the link, what prune keeps, dead download folders, history, lock and its break
+    command.cases.ts          update --check, a named version, --check with a version refused, history text
   contracttest/               Test helper: log lines through the logcheck binary on PATH
     contracttest.ts           findLogcheck, checkLines (one run over a temp file; throws with the report), LOGCHECK_INSTALL
     contracttest.cases.ts     No binary on PATH, first executable wins, a line with no newline throws before any run
@@ -121,6 +129,7 @@ test/
   children.ts                 onPath, compileWithBun, silentServer (accepts, never answers): for cases that start children
   clitree.ts                  The sample tool of the CLI cases (Go's cli_test tree): SAMPLE_ID, sampleTree
   config.ts                   The config cases' sample schema, withConfig (own Config folder, clean variables), settings
+  updater.ts                  The updater cases' installed app: installApp, sha256, localAsset, APP, REPO
   integration/
     contract.cases.ts         Each file under contract/ equals its source in ../d108
     contracttest.cases.ts     checkLines with shell-script logchecks (exit 0, 1, 2, killed, one run), then the real one
@@ -140,6 +149,8 @@ test/
     httpserver-wire.ts        node:http client and paced upload, liveApi (cookies, upload, events, gate), child start, log reading
     httpserver-child.ts       The child process of httpserver.cases.ts: a server under run on the entry and socket the env names
     httpserver-page.ts        Bun-only routes for the child: the imported page
+    updater.cases.ts          Local feed, real tarballs: manual, auto over two starts, step down, cut download, token, race, switch fail
+    updater-feed.ts           The local feed: API and storage servers on node:http; makeRelease tars a release with SHA256SUMS
     page/
       index.html              The page fixture served from Bun.serve routes
 ```
