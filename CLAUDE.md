@@ -11,7 +11,7 @@ helper that runs `logcheck` over lines (`contracttest`).
 
 ## Scope
 
-The whole package. Child maps: `src/logging/`, `src/cli/`.
+The whole package. Child maps: `src/logging/`, `src/cli/`, `src/config/`.
 
 ## File tree
 
@@ -92,6 +92,12 @@ src/
     doctor.ts                 addSection, buildReport, reportText, reportJson (ordered); agent probe on 127.0.0.1:4318
     agentprobe.ts             dial: the probe's TCP connect (1 s bound); replaceDial for unit tests
     doctor.cases.ts           Go's doctor_test: logging from env or the logger in scope, fallback, telemetry, sections, text and JSON
+  config/                     Settings from config.json and the environment by one zod schema — see src/config/CLAUDE.md
+  secrets/                    The encrypted store: secrets.enc and secrets.key, d108-go's format, doctor names
+    secrets.ts                openSecrets, Store (save, load, delete, names; one call at a time), key file by link
+    crypto.ts                 seal and open: HKDF-SHA256 key, AES-256-GCM envelope; FormatError, OpenError
+    machine.ts                readMachineId (/etc/machine-id, ioreg IOPlatformUUID), replaceMachineReader, normalize
+    secrets.cases.ts          Go's secrets_test: round trip, modes, machines, peppers, damage, concurrency, doctor, golden
   contracttest/               Test helper: log lines through the logcheck binary on PATH
     contracttest.ts           findLogcheck, checkLines (one run over a temp file; throws with the report), LOGCHECK_INSTALL
     contracttest.cases.ts     No binary on PATH, first executable wins, a line with no newline throws before any run
@@ -117,6 +123,7 @@ test/
   handles.ts                  countTimers: setTimeout and setInterval calls a body makes
   children.ts                 onPath, compileWithBun, silentServer (accepts, never answers): for cases that start children
   clitree.ts                  The sample tool of the CLI cases (Go's cli_test tree): SAMPLE_ID, sampleTree
+  config.ts                   The config cases' sample schema, withConfig (own Config folder, clean variables), settings
   integration/
     contract.cases.ts         Each file under contract/ equals its source in ../d108
     contracttest.cases.ts     checkLines with shell-script logchecks (exit 0, 1, 2, killed, one run), then the real one
@@ -129,6 +136,8 @@ test/
     cli.cases.ts              Sample tree under run in a child and compiled: exits, envelopes, SIGINT, 4 MiB; secret on a pty; probe
     cli-child.ts              The child process of cli.cases.ts: the sample tree under run plus big, hold, secret-hold
     cli-pty-driver.ts         Bun-only driver: runs a child on a pseudo-terminal, types keys, reads echo with stty
+    secrets.cases.ts          two processes' first saves at once end with one key
+    secrets-child.ts          The child process of secrets.cases.ts: one save at a given start time
 ```
 <!-- END FILE TREE -->
 

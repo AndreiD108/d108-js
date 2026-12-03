@@ -17,7 +17,9 @@
     "./lifecycletest": "./src/lifecycletest/lifecycletest.ts",
     "./cli": "./src/cli/cli.ts",
     "./clitest": "./src/clitest/clitest.ts",
-    "./doctor": "./src/doctor/doctor.ts"
+    "./doctor": "./src/doctor/doctor.ts",
+    "./config": "./src/config/config.ts",
+    "./secrets": "./src/secrets/secrets.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -36,6 +38,7 @@
     "@opentelemetry/sdk-metrics": "3.1.1",
     "@opentelemetry/sdk-trace": "3.1.1",
     "commander": "15.1.0",
-    "hono": "4.13.22"
+    "hono": "4.13.22",
+    "zod": "4.6.7"
   }
 }

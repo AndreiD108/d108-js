@@ -2,4 +2,4 @@
 
 The JavaScript and TypeScript library of the d108 contract, for Bun and Node: `identity`,
 `failure`, `paths`, `atomicfile`, `logging`, `tracing`, `metrics`, `work`, `lifecycle`,
-`lifecycletest`, `cli`, `clitest`, `doctor` and `contracttest`. MIT license.
+`lifecycletest`, `cli`, `clitest`, `doctor`, `config`, `secrets` and `contracttest`. MIT license.
