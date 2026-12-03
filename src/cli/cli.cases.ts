@@ -1,4 +1,5 @@
-import { codeOf } from "../failure/failure.ts";
+import { codeOf, Failure } from "../failure/failure.ts";
+import { addSection } from "../doctor/doctor.ts";
 import { replaceDial } from "../doctor/agentprobe.ts";
 import { runCli } from "../clitest/clitest.ts";
 import type { Suite } from "../../test/suite.ts";
@@ -246,6 +247,33 @@ export function cases({ describe, test, expect }: Suite): void {
 			const report = JSON.parse(json.stdout) as Record<string, Record<string, Obj>>;
 			expect(report.program?.instance_id?.value).toBe("01ARZ3NDEKTSV4RRFFQ69G5FAV");
 			expect(report.logging?.level?.source).toBe("level option");
+		});
+
+		test("doctorLoad runs for doctor only; its Failure leaves doctor running", async () => {
+			let loads = 0;
+			const tree = () => {
+				const top = root(SAMPLE_ID, {
+					doctorLoad: () => {
+						loads++;
+						addSection("settings", () => [{ key: "error", value: "bad config.json" }]);
+						throw new Failure("usage", "bad config.json", "fix it");
+					},
+				});
+				leaf(top, "plain", "Plain").action(() => {});
+				return top;
+			};
+			const removeSettings = () => addSection("settings", () => [])();
+			try {
+				for (const args of [["--help"], ["plain"], ["plain", "--help"]]) await probeOff(() => runCli(tree(), args));
+				expect(loads).toBe(0);
+				const r = await probeOff(() => runCli(tree(), ["doctor", "--format", "json"]));
+				expect([loads, r.exitCode]).toEqual([1, 0]);
+				expect((JSON.parse(r.stdout) as Record<string, Record<string, Obj>>).settings?.error?.value).toBe("bad config.json");
+			} finally {
+				removeSettings();
+			}
+			const bug = root(SAMPLE_ID, { doctorLoad: () => { throw new TypeError("a bug"); } });
+			expect((await probeOff(() => runCli(bug, ["doctor"]))).exitCode).not.toBe(0);
 		});
 
 		test("a tree runs once", async () => {

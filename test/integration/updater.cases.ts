@@ -61,7 +61,7 @@ export function cases({ describe, test, expect }: Suite): void {
 					const u = createUpdater(ID, { repo: REPO, defaultMode: "manual", root: inst, execPath: exe, api: feed.api });
 					const tree = () => {
 						const top = root(ID);
-						updateCommands(top, u);
+						updateCommands(top, () => u);
 						return top;
 					};
 					const r = await runCli(tree(), ["update"]);
@@ -134,7 +134,7 @@ export function cases({ describe, test, expect }: Suite): void {
 				writeFileSync(join(stale, localAsset("v1.1.0")), "half a tarb");
 				await withFeed(await startFeed([makeRelease(dir, "v1.1.0")], { cut: localAsset("v1.1.0") }), async (feed) => {
 					const top = root(ID);
-					updateCommands(top, createUpdater(ID, { repo: REPO, defaultMode: "manual", root: inst, execPath: exe, api: feed.api }));
+					updateCommands(top, () => createUpdater(ID, { repo: REPO, defaultMode: "manual", root: inst, execPath: exe, api: feed.api }));
 					const r = await runCli(top, ["update"]);
 					expect(r.exitCode).toBe(7);
 					expect(JSON.parse(r.stderr).details.step).toBe("download");
@@ -224,7 +224,7 @@ export function cases({ describe, test, expect }: Suite): void {
 				await withFeed(await startFeed([makeRelease(dir, "v1.1.0")]), async (feed) => {
 					const top = root(ID);
 					const u = createUpdater(ID, { repo: REPO, defaultMode: "manual", root: inst, execPath: exe, api: feed.api });
-					updateCommands(top, u);
+					updateCommands(top, () => u);
 					// The current link's folder refuses the new link; versions/ and downloads/ stay writable.
 					chmodSync(inst, 0o500);
 					let r: Awaited<ReturnType<typeof runCli>>;

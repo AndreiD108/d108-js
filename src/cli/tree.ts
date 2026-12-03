@@ -2,6 +2,7 @@
 // process or prints by itself, with the house help and the doctor leaf.
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { buildReport, reportJson, reportText } from "../doctor/doctor.ts";
+import { Failure } from "../failure/failure.ts";
 import type { Identity } from "../identity/identity.ts";
 import { fullPath, output, scope, stderr } from "./context.ts";
 import { helpCommands, incomplete } from "./errors.ts";
@@ -29,6 +30,13 @@ export type RootOptions = {
 	summary?: string;
 	/** The root's help text: what the tool is, one common flow, the output contract, how to get a leaf's help. */
 	description?: string;
+	/**
+	 * Loads what doctor reports beyond the program, logging and telemetry: the app's loadConfig
+	 * and openSecrets. Only the doctor leaf calls it, so no other command, help included, reads
+	 * settings. A Failure it throws is already an item of the report and doctor goes on; any
+	 * other error fails doctor.
+	 */
+	doctorLoad?: () => unknown;
 };
 
 const FORMATS: readonly string[] = ["json", "jsonl", "text"];
@@ -67,6 +75,11 @@ export function root(id: Identity, options: RootOptions = {}): Command<[], { for
 	helpCommands.add(help);
 	leaf(cmd, "doctor", "Report where the logs go and why, the level, the agent, tracing and the settings", { formats: ["text", "json"] }).action(async () => {
 		const out = output();
+		try {
+			await options.doctorLoad?.();
+		} catch (err) {
+			if (!(err instanceof Failure)) throw err;
+		}
 		const report = await buildReport(id);
 		out.text(out.format === "json" ? `${reportJson(report)}\n` : reportText(report));
 	});

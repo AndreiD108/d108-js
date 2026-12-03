@@ -19,7 +19,7 @@ import { pathsFor } from "@andreid108/d108/paths";
 import { openSecrets } from "@andreid108/d108/secrets";
 import { checkSocket, socketAgent, socketFetch, socketPath } from "@andreid108/d108/socket";
 import { tracingEnabled } from "@andreid108/d108/tracing";
-import { createUpdater, updateCommands, updateSettings } from "@andreid108/d108/updater";
+import { createUpdater, type Updater, updateCommands, updateSettings } from "@andreid108/d108/updater";
 import { add } from "@andreid108/d108/work";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -57,30 +57,23 @@ export function serveApi(app: Pick<App, "onStop" | "log">, at: { socket: string 
 	return serve(api(settings().greeting), { app, ...at });
 }
 
-// Loads the settings and opens the store once at start, so the kit's doctor reports both. A bad
-// config.json shows there; the commands that need settings load them again and fail on it.
-export function preload(): void {
-	try {
-		settings();
-	} catch {
-		// doctor's settings section holds the failure.
-	}
-	openSecrets(id, PEPPER);
+// What doctor reports beyond the kit's own sections; only the doctor leaf calls it.
+function doctorLoad(): void {
 	addSection("kitdemo", () => [{ key: "runtime", value: runtime() }]);
+	openSecrets(id, PEPPER);
+	updater();
 }
 
-function updateSettingsOrNone() {
-	try {
-		return settings().update;
-	} catch {
-		return undefined;
-	}
+let made: Updater | undefined;
+function updater(): Updater {
+	made ??= createUpdater(id, { repo: "owner/demo", defaultMode: "manual", settings: settings().update });
+	return made;
 }
 
 // The run's handle reaches the serve command here; undefined outside run (in runCli).
 export function buildTree(app?: App) {
-	const top = root(id, { summary: "a consumer of the kit" });
-	updateCommands(top, createUpdater(id, { repo: "owner/demo", defaultMode: "manual", settings: updateSettingsOrNone() }));
+	const top = root(id, { summary: "a consumer of the kit", doctorLoad });
+	updateCommands(top, updater);
 
 	leaf(top, "check", "load settings, round-trip a secret, write a data file").action(async () => {
 		const cfg = settings();

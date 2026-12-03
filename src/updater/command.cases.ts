@@ -23,9 +23,26 @@ export function cases({ describe, test, expect }: Suite): void {
 		});
 		const tree = (u: Updater) => {
 			const top = root({ name: APP, version: "v1.0.0", instanceId: "01JBX7Q2M9K4T8V6W3R5N1P0ZD", pid: 1, prefix: "" });
-			updateCommands(top, u);
+			updateCommands(top, () => u);
 			return top;
 		};
+
+		test("the updater is made only when an update command runs", async () => {
+			let made = 0;
+			const u = fake({ status: "current", running: "v1.0.0", release: "v1.0.0", installed: "v1.0.0" });
+			const lazy = () => {
+				const top = root({ name: APP, version: "v1.0.0", instanceId: "01JBX7Q2M9K4T8V6W3R5N1P0ZD", pid: 1, prefix: "" });
+				updateCommands(top, () => {
+					made++;
+					return u;
+				});
+				return top;
+			};
+			for (const args of [["--help"], ["update", "--help"], ["updates", "history", "--help"]]) await runCli(lazy(), args);
+			expect(made).toBe(0);
+			expect((await runCli(lazy(), ["updates", "history"])).exitCode).toBe(0);
+			expect(made).toBe(1);
+		});
 
 		test("update --check only checks; its text names the command to run", async () => {
 			const calls: string[] = [];

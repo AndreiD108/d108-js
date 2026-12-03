@@ -4,7 +4,8 @@ import { Failure } from "../failure/failure.ts";
 import type { Outcome, Updater } from "./updater.ts";
 
 /** Adds `update` and `updates history` under parent (the root, as a rule). */
-export function updateCommands(parent: Command, updater: Updater): void {
+/** Adds `update` and `updates history`. updater is called only when one of them runs, so building the tree loads no settings. */
+export function updateCommands(parent: Command, updater: () => Updater): void {
 	leaf(parent, "update", "install the latest release, or the one named; it runs from the next start", { formats: ["text", "json"] })
 		.argument("[version]", "a release tag such as v1.2.3, older than the running one too")
 		.option("--check", "only report whether a newer release exists; change nothing")
@@ -15,7 +16,7 @@ export function updateCommands(parent: Command, updater: Updater): void {
 			if (check && named !== undefined) {
 				throw new Failure("usage", "--check compares with the latest release and takes no version", `drop --check to install ${named}`);
 			}
-			const outcome = check ? await updater.check({ signal }) : await updater.update({ version: named, signal });
+			const outcome = check ? await updater().check({ signal }) : await updater().update({ version: named, signal });
 			const out = output();
 			if (out.format === "json") out.json(outcome);
 			else out.text(say(outcome, commandPath()));
@@ -23,7 +24,7 @@ export function updateCommands(parent: Command, updater: Updater): void {
 
 	const updates = group(parent, "updates", "what the updater did");
 	leaf(updates, "history", "list the installed updates, oldest first", { formats: ["text", "json"] }).action(() => {
-		const entries = updater.history();
+		const entries = updater().history();
 		const out = output();
 		if (out.format === "json") out.json(entries);
 		else if (entries.length === 0) out.text("no update recorded\n");
