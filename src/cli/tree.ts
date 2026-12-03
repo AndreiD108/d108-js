@@ -33,8 +33,8 @@ export type RootOptions = {
 	/**
 	 * Loads what doctor reports beyond the program, logging and telemetry: the app's loadConfig
 	 * and openSecrets. Only the doctor leaf calls it, so no other command, help included, reads
-	 * settings. A Failure it throws is already an item of the report and doctor goes on; any
-	 * other error fails doctor.
+	 * settings. A Failure it throws becomes the item "error" of a section "load", unless a
+	 * section already shows its message, and doctor goes on; any other error fails doctor.
 	 */
 	doctorLoad?: () => unknown;
 };
@@ -75,12 +75,16 @@ export function root(id: Identity, options: RootOptions = {}): Command<[], { for
 	helpCommands.add(help);
 	leaf(cmd, "doctor", "Report where the logs go and why, the level, the agent, tracing and the settings", { formats: ["text", "json"] }).action(async () => {
 		const out = output();
+		let failed: Failure | undefined;
 		try {
 			await options.doctorLoad?.();
 		} catch (err) {
 			if (!(err instanceof Failure)) throw err;
+			failed = err;
 		}
 		const report = await buildReport(id);
+		const shown = report.sections.some((s) => s.items.some((i) => i.key === "error" && i.value === failed?.message));
+		if (failed !== undefined && !shown) report.sections.push({ name: "load", items: [{ key: "error", value: failed.message, note: failed.nextStep }] });
 		out.text(out.format === "json" ? `${reportJson(report)}\n` : reportText(report));
 	});
 	return cmd;

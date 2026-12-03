@@ -268,10 +268,19 @@ export function cases({ describe, test, expect }: Suite): void {
 				expect(loads).toBe(0);
 				const r = await probeOff(() => runCli(tree(), ["doctor", "--format", "json"]));
 				expect([loads, r.exitCode]).toEqual([1, 0]);
-				expect((JSON.parse(r.stdout) as Record<string, Record<string, Obj>>).settings?.error?.value).toBe("bad config.json");
+				const report = JSON.parse(r.stdout) as Record<string, Record<string, Obj>>;
+				expect([report.settings?.error?.value, report.load]).toEqual(["bad config.json", undefined]);
 			} finally {
 				removeSettings();
 			}
+			const unshown = root(SAMPLE_ID, {
+				doctorLoad: () => {
+					throw new Failure("usage", "update.interval is 30s; it is 1m to 168h", "set update.interval between 1m and 168h");
+				},
+			});
+			const u = await probeOff(() => runCli(unshown, ["doctor", "--format", "json"]));
+			const load = (JSON.parse(u.stdout) as Record<string, Record<string, Obj>>).load?.error;
+			expect([u.exitCode, load?.value, load?.note]).toEqual([0, "update.interval is 30s; it is 1m to 168h", "set update.interval between 1m and 168h"]);
 			const bug = root(SAMPLE_ID, { doctorLoad: () => { throw new TypeError("a bug"); } });
 			expect((await probeOff(() => runCli(bug, ["doctor"]))).exitCode).not.toBe(0);
 		});
