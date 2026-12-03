@@ -21,9 +21,10 @@ Use this tree as a map — scan it to find the parts your task touches, then go 
 
 <!-- BEGIN FILE TREE -->
 ```
-Makefile                      `help` first; `deps`, `lint`, the three test lanes, `sync-contract` (copies from ../d108)
+Makefile                      `help` first; `deps`, `lint`, the three test lanes, `test-consumers`, `sync-contract` (from ../d108)
 package.json                  @andreid108/d108: one `exports` entry per part, each a .ts file; exact dev pins
 tsconfig.json                 What bun init writes, plus erasableSyntaxOnly
+tsconfig.node.json            Node types only, over src minus Bun-only files: what a Node consumer's tsc sees
 biome.json                    Recommended rules plus the two promise rules as errors; no formatter; leaves out the bad file
 bunfig.toml                   Exact pins, the 7-day release age, unit tests under src/, no .env loading
 bunfig.integration.toml       The integration lane's test root under Bun
@@ -37,7 +38,12 @@ lint/                         The check that Biome's promise rules ran
   bad-promise.ts              Breaks both promise rules on purpose
   probe.json                  Extends biome.json and takes the bad file in
   probe.sh                    Fails make lint when Biome does not report both rules on the bad file
+consumer/                     The app make test-consumers installs the kit into; not part of the package's API
+  src/
+    app.ts                    Identity, settings, CLI tree (check, fail, selftest, serve, client hello), API over every part
+    main.ts                   run around preload and execute
 scripts/
+  consumers.ts                Kit at a ref as a git+file dependency: Bun app, compiled binary, Node bundle; scenario each
   lane.ts                     Runs a lane under the runtime that starts it (bun test, or Vitest on Node); exit code from itest
 src/
   identity/                   service.name, service.version, service.instance.id (ULID), pid, env prefix

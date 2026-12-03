@@ -97,11 +97,12 @@ export type SocketFetch = (input: string | URL | Request, init?: RequestInit) =>
  * unix option); on Node it throws a TypeError, and node:http with socketAgent is the client.
  */
 export function socketFetch(path: string, start: string): SocketFetch {
-	if (typeof Bun === "undefined") throw new TypeError("socketFetch needs Bun's fetch; on Node send requests with node:http and socketAgent(path, start)");
+	if (process.versions.bun === undefined) throw new TypeError("socketFetch needs Bun's fetch; on Node send requests with node:http and socketAgent(path, start)");
 	return async (input, init) => {
 		checkSocket(path, start);
 		try {
-			return await fetch(input, { ...init, unix: path });
+			// unix is Bun's fetch option; a Node consumer's RequestInit type lacks it.
+			return await fetch(input, { ...init, unix: path } as RequestInit);
 		} catch (error) {
 			if (init?.signal?.aborted) throw error;
 			throw connectFailure(path, start, error);
