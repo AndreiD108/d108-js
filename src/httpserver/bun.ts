@@ -1,5 +1,5 @@
 // The Bun entry of the HTTP server (the "bun" export condition): Bun.serve, with page routes.
-import type { Hono } from "hono";
+import type { Env, Hono, Schema } from "hono";
 import { type Fetch, type HttpServer, IDLE_TIMEOUT_MS, type Listening, type ServeOptions, serveWith, type Target } from "./server.ts";
 
 export {
@@ -21,7 +21,7 @@ export {
  * Bun.serve ahead of the app (a page from an imported index.html), with no line and no CORS.
  * A Failure when it cannot listen: conflict for an address or socket in use.
  */
-export function serve(api: Hono, options: ServeOptions = {}): Promise<HttpServer> {
+export function serve<E extends Env, S extends Schema, P extends string>(api: Hono<E, S, P>, options: ServeOptions = {}): Promise<HttpServer> {
 	return serveWith((fetch, target) => listen(fetch, target, options), api, options);
 }
 

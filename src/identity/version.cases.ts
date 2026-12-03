@@ -1,5 +1,5 @@
 import type { Suite } from "../../test/suite.ts";
-import { resolveVersion, versionFromGitStatus } from "./version.ts";
+import { resolveVersion, versionFromGitStatus, versionSource } from "./version.ts";
 
 const HEAD = "# branch.oid abc1234567890abc1234567890abc1234567890a\n# branch.head main\n";
 
@@ -38,6 +38,12 @@ export function cases({ describe, test, expect }: Suite): void {
 
 		test("without a stamp the checkout is read", () => {
 			expect(resolveVersion({ stamp: "", gitStatus: () => HEAD })).toBe("abc1234");
+		});
+
+		test("a stamp shaped like a revision is still the build's", () => {
+			expect(versionSource("abc1234", "abc1234")).toBe("build");
+			expect(versionSource("abc1234-dirty", "abc1234-dirty")).toBe("build");
+			expect(versionSource("abc1234", "")).toBe("git checkout");
 		});
 	});
 }

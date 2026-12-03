@@ -3,7 +3,7 @@
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createAdaptorServer } from "@hono/node-server";
-import type { Hono } from "hono";
+import type { Env, Hono, Schema } from "hono";
 import { type Fetch, HEADERS_TIMEOUT_MS, type HttpServer, IDLE_TIMEOUT_MS, type Listening, type ServeOptions, serveWith, type Target } from "./server.ts";
 
 export {
@@ -25,7 +25,7 @@ export {
  * page routes) is a TypeError here. A Failure when it cannot listen: conflict for an address or
  * socket in use.
  */
-export function serve(api: Hono, options: ServeOptions = {}): Promise<HttpServer> {
+export function serve<E extends Env, S extends Schema, P extends string>(api: Hono<E, S, P>, options: ServeOptions = {}): Promise<HttpServer> {
 	if (options.routes !== undefined) {
 		throw new TypeError("serve: the routes option needs Bun.serve, and this process loaded the Node entry of @andreid108/d108/httpserver");
 	}

@@ -1,6 +1,6 @@
 // What the Bun and the Node entries share: options, the root app around the app's routes, the
 // drain of running handlers, and the stop.
-import { type Context, Hono, type Next } from "hono";
+import { type Context, type Env, Hono, type Next, type Schema } from "hono";
 import { Failure } from "../failure/failure.ts";
 import type { App } from "../lifecycle/lifecycle.ts";
 import { currentLogger, type Logger } from "../logging/logging.ts";
@@ -77,7 +77,7 @@ export type Listening = {
 export type Listen = (fetch: Fetch, target: Target) => Promise<Listening>;
 
 /** serve over an entry's listen: the root app, the listen on the target, the stop step. */
-export async function serveWith(listen: Listen, api: Hono, options: ServeOptions): Promise<HttpServer> {
+export async function serveWith<E extends Env, S extends Schema, P extends string>(listen: Listen, api: Hono<E, S, P>, options: ServeOptions): Promise<HttpServer> {
 	const log = options.logger ?? options.app?.log ?? currentLogger();
 	if (log === undefined) throw new TypeError("serve needs a logger: pass options.logger or options.app, or call it inside run or withLogger");
 	if (options.address !== undefined && options.socket !== undefined) throw new TypeError("serve takes address or socket, not both");
@@ -144,7 +144,7 @@ type RootOptions = { logger: Logger; cors: readonly string[]; drain: Drain; stre
  * The root app: GET /healthz answered with "ok" and no line, then httpUnit with CORS and the JSON
  * check inside it, then the app's routes; notFound and onError answer with the envelope.
  */
-export function buildRoot(api: Hono, options: RootOptions): Hono {
+export function buildRoot<E extends Env, S extends Schema, P extends string>(api: Hono<E, S, P>, options: RootOptions): Hono {
 	const root = new Hono();
 	const { drain, streams } = options;
 	root.use(async (c, next) => {

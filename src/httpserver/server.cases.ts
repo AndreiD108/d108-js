@@ -51,6 +51,21 @@ export function cases({ describe, test, expect }: Suite): void {
 			expect(lines).toHaveLength(1);
 		});
 
+		test("an app with typed context variables is served as it is", async () => {
+			const { log } = capture();
+			const api = new Hono<{ Variables: { user: string } }>();
+			api.use(async (c, next) => {
+				c.set("user", "ana");
+				await next();
+			});
+			api.get("/v1/me", (c) => c.json({ user: c.get("user") }));
+			const servable: (typed: typeof api) => Promise<unknown> = serveNode;
+			expect(servable).toBe(serveNode);
+			const root = buildRoot(api, { logger: log, cors: [], drain: new Drain(), streams: new Streams() });
+			const res = await root.request("/v1/me");
+			expect([res.status, await res.json()]).toEqual([200, { user: "ana" }]);
+		});
+
 		test("no route is a 404 envelope; the line has no http.route", async () => {
 			const { log, lines } = capture();
 			const res = await rootFor(log).request("/v1/nothing?x=1");

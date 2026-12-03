@@ -30,12 +30,24 @@ export function versionFromGitStatus(status: string | undefined): string {
 	return lines.some((line) => !line.startsWith("#")) ? `${revision}-dirty` : revision;
 }
 
+/** The BUILD_VERSION the build defined; empty in a run from source. */
+export function buildStamp(): string {
+	return typeof BUILD_VERSION === "string" ? BUILD_VERSION : "";
+}
+
+/** Where version came from, for doctor. A version equal to the build's stamp is the build's, whatever its shape. */
+export function versionSource(version: string, stamp: string = buildStamp()): string {
+	if (stamp !== "" && version === stamp) return "build";
+	if (version === "dev") return "no BUILD_VERSION and no git checkout";
+	return /^[0-9a-f]{7}(-dirty)?$/.test(version) ? "git checkout" : "build";
+}
+
 let resolved: string | undefined;
 
 /** The version of this process, resolved once. */
 export function processVersion(): string {
 	resolved ??= resolveVersion({
-		stamp: typeof BUILD_VERSION === "string" ? BUILD_VERSION : "",
+		stamp: buildStamp(),
 		gitStatus: () => gitStatusOf(process.argv[1]),
 	});
 	return resolved;

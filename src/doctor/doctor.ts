@@ -4,6 +4,7 @@
 // effective settings with their sources, secrets the names of the stored secrets.
 import { join } from "node:path";
 import { envPrefix, type Identity } from "../identity/identity.ts";
+import { versionSource } from "../identity/version.ts";
 import { dial } from "./agentprobe.ts";
 import { ENDPOINT_VAR } from "../internal/otel/otel.ts";
 import { systemClock, utcDate } from "../logging/clock.ts";
@@ -59,11 +60,6 @@ function program(id: Identity): Section {
 			{ key: "pid", value: String(id.pid) },
 		],
 	};
-}
-
-function versionSource(version: string): string {
-	if (version === "dev") return "no BUILD_VERSION and no git checkout";
-	return /^[0-9a-f]{7}(-dirty)?$/.test(version) ? "git checkout" : "build";
 }
 
 function loggingSection(id: Identity, s: Settings): Section {
