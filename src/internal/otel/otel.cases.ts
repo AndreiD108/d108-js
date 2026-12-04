@@ -73,6 +73,23 @@ export function cases({ describe, test, expect }: Suite): void {
 			expect([result.code, (result.error as NodeJS.ErrnoException | undefined)?.code, sent.length]).toEqual([ExportResultCode.FAILED, "ECONNREFUSED", 0]);
 		});
 
+		test("an exporter that throws fails the export instead of leaving it open", async () => {
+			const server = createServer((socket) => socket.destroy());
+			await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+			try {
+				const exporter = {
+					export: (_items: string[], _done: (r: ExportResult) => void): void => {
+						throw new TypeError("bad batch");
+					},
+				};
+				failFastWhenRefused(exporter, `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/traces`);
+				const result = await exportOnce(exporter);
+				expect([result.code, result.error?.message]).toEqual([ExportResultCode.FAILED, "bad batch"]);
+			} finally {
+				server.close();
+			}
+		});
+
 		test("a listening endpoint gets the export", async () => {
 			const server = createServer((socket) => socket.destroy());
 			await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

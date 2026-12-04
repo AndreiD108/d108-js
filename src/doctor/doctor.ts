@@ -86,11 +86,12 @@ async function telemetry(): Promise<Section> {
 		agent.value = "not reachable";
 		agent.note = `no collector on ${addr}: log files stay on this machine, traces and metrics are dropped; install the agent (d108/agent/README.md). ${reason}`;
 	}
-	const set = process.env[ENDPOINT_VAR] ?? "";
-	const endpoint = set === "" ? DEFAULT_ENDPOINT : set;
+	const own = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT ?? "";
+	const shared = process.env[ENDPOINT_VAR] ?? "";
+	const source = own !== "" ? `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${own}` : shared !== "" ? `${ENDPOINT_VAR}=${shared}` : `default ${DEFAULT_ENDPOINT}`;
 	const tracing: Item = !enabled()
-		? { key: "tracing", value: "off", source: `${DISABLED_VAR}=${process.env[DISABLED_VAR]}`, note: `unset ${DISABLED_VAR} to send spans and metrics to ${endpoint}` }
-		: { key: "tracing", value: "on", source: set === "" ? `default ${endpoint}` : `${ENDPOINT_VAR}=${endpoint}` };
+		? { key: "tracing", value: "off", source: `${DISABLED_VAR}=${process.env[DISABLED_VAR]}`, note: `unset ${DISABLED_VAR} to send spans and metrics` }
+		: { key: "tracing", value: "on", source };
 	return { name: "telemetry", items: [agent, tracing] };
 }
 

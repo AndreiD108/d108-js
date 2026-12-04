@@ -20,6 +20,7 @@ const CLEAN: Record<string, string | undefined> = {
 	TOOL_STATE_DIR: undefined,
 	JOURNAL_STREAM: undefined,
 	[ENDPOINT_VAR]: undefined,
+	OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: undefined,
 };
 
 const refused: Dial = () => Promise.reject(new Error("connection refused"));
@@ -105,6 +106,8 @@ export function cases({ describe, test, expect }: Suite): void {
 			expect([byDefault.tracing?.value, byDefault.tracing?.source]).toEqual(["on", "default http://127.0.0.1:4318"]);
 			const set = section(await build({ [DISABLED_VAR]: undefined, [ENDPOINT_VAR]: "http://collector:4318" }), "telemetry");
 			expect([set.tracing?.value, set.tracing?.source]).toEqual(["on", `${ENDPOINT_VAR}=http://collector:4318`]);
+			const own = section(await build({ [DISABLED_VAR]: undefined, [ENDPOINT_VAR]: "http://collector:4318", OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://traces:4318/v1/traces" }), "telemetry");
+			expect(own.tracing?.source).toBe("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://traces:4318/v1/traces");
 		});
 
 		test("the agent item is one dial of 127.0.0.1:4318 bounded by the probe timeout", async () => {

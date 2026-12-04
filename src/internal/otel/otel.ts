@@ -7,7 +7,7 @@ import { defaultResource, detectResources, type Resource, resourceAttributesEnvD
 import type { Identity } from "../../identity/identity.ts";
 import { createLogger, currentLogger, type Logger } from "../../logging/logging.ts";
 import { safeString } from "../../logging/value.ts";
-import { connect } from "node:net";
+import { connect, type Socket } from "node:net";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -44,18 +44,27 @@ export function enabled(env: Env = process.env): boolean {
 	return (env[DISABLED_VAR] ?? "").trim().toLowerCase() !== "true";
 }
 
-/** Whether a TCP connect to url's host and port is refused; any other outcome is false. */
+/** How long the refused-connection probe waits before it lets the exporter try. */
+export const PROBE_TIMEOUT_MS = 1000;
+
+/** Whether a TCP connect to url's host and port is refused; any other outcome, a timeout included, is false. */
 function refused(url: URL): Promise<boolean> {
 	return new Promise((resolve) => {
-		const socket = connect({ host: url.hostname, port: Number(url.port || (url.protocol === "https:" ? 443 : 80)) });
-		socket.once("connect", () => {
-			socket.destroy();
+		let socket: Socket;
+		try {
+			socket = connect({ host: url.hostname, port: Number(url.port || (url.protocol === "https:" ? 443 : 80)) });
+		} catch {
 			resolve(false);
-		});
-		socket.once("error", (error: NodeJS.ErrnoException) => {
+			return;
+		}
+		const end = (isRefused: boolean) => {
 			socket.destroy();
-			resolve(error.code === "ECONNREFUSED");
-		});
+			resolve(isRefused);
+		};
+		socket.unref();
+		socket.setTimeout(PROBE_TIMEOUT_MS, () => end(false));
+		socket.once("connect", () => end(false));
+		socket.once("error", (error: NodeJS.ErrnoException) => end(error.code === "ECONNREFUSED"));
 	});
 }
 
@@ -68,11 +77,19 @@ export function failFastWhenRefused<I>(exporter: { export(items: I, done: (resul
 	const target = new URL(url);
 	const send = exporter.export.bind(exporter);
 	exporter.export = (items, done) => {
+		const fail = (error: Error) => done({ code: ExportResultCode.FAILED, error });
 		void refused(target).then((isRefused) => {
-			if (!isRefused) return send(items, done);
-			const error: NodeJS.ErrnoException = new Error(`connect ECONNREFUSED ${target.host}`);
-			error.code = "ECONNREFUSED";
-			done({ code: ExportResultCode.FAILED, error });
+			if (isRefused) {
+				const error: NodeJS.ErrnoException = new Error(`connect ECONNREFUSED ${target.host}`);
+				error.code = "ECONNREFUSED";
+				fail(error);
+				return;
+			}
+			try {
+				send(items, done);
+			} catch (error) {
+				fail(error instanceof Error ? error : new Error(String(error)));
+			}
 		});
 	};
 }
