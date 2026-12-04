@@ -10,7 +10,7 @@ import { checkLines, findLogcheck } from "../../src/contracttest/contracttest.ts
 import { compileWithBun, onPath, silentServer } from "../children.ts";
 import { withTempDir } from "../helpers.ts";
 import { NO_LOG_ENV, type Parsed, parse } from "../logs.ts";
-import { closedEndpoint, PARENT, PARENT_SPAN, PARENT_TRACE } from "../otel.ts";
+import { closedEndpoint, PARENT, PARENT_SPAN, PARENT_TRACE, sendTo } from "../otel.ts";
 import type { Suite } from "../suite.ts";
 
 const CHILD = fileURLToPath(new URL("./otel-child.ts", import.meta.url));
@@ -179,7 +179,7 @@ export function cases({ describe, test, expect }: Suite): void {
 
 	/** The tree run's checks: the child's lines, then what the collector got. */
 	async function checkTree(cmd: string[], collector: Collector): Promise<void> {
-		const exit = await run(cmd, { OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, TRACEPARENT: PARENT });
+		const exit = await run(cmd, { ...sendTo(collector.endpoint), TRACEPARENT: PARENT });
 		expect([exit.code, exit.stderr]).toEqual([0, ""]);
 		const lines = exit.lines.map(parse);
 		expect(lines).toHaveLength(24 * 4 + 2);
@@ -218,7 +218,7 @@ export function cases({ describe, test, expect }: Suite): void {
 
 	/** Runs the stall child against endpoint: its lines pass logcheck and hold a WARN for the failed export; returns its "stopped" line. */
 	async function stall(cmd: string[], endpoint: string): Promise<Parsed> {
-		const exit = await run(cmd, { OTEL_EXPORTER_OTLP_ENDPOINT: endpoint, OTEL_EXPORTER_OTLP_TIMEOUT: String(exporterTimeoutMs) });
+		const exit = await run(cmd, { ...sendTo(endpoint), OTEL_EXPORTER_OTLP_TIMEOUT: String(exporterTimeoutMs) });
 		expect([exit.code, exit.stderr]).toEqual([0, ""]);
 		checkLines(exit.lines);
 		const lines = exit.lines.map(parse);
@@ -245,7 +245,7 @@ export function cases({ describe, test, expect }: Suite): void {
 				() =>
 					runner.with((child) =>
 						withCollector(async (collector) => {
-							const exit = await run(child("flush"), { OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint });
+							const exit = await run(child("flush"), { ...sendTo(collector.endpoint) });
 							expect([exit.code, exit.stderr]).toEqual([0, ""]);
 							const flushed = exit.lines.map(parse).find((l) => l.body === "flushed") as Parsed;
 							expect(flushed["flush.metrics"]).toBe("ok");
@@ -262,7 +262,7 @@ export function cases({ describe, test, expect }: Suite): void {
 				() =>
 					runner.with((child) =>
 						withCollector(async (collector) => {
-							const exit = await run(child("parent"), { OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, OTEL_CHILD_CMD: JSON.stringify(child("inner")) });
+							const exit = await run(child("parent"), { ...sendTo(collector.endpoint), OTEL_CHILD_CMD: JSON.stringify(child("inner")) });
 							expect([exit.code, exit.stderr]).toEqual([0, ""]);
 							checkLines(exit.lines);
 							const lines = exit.lines.map(parse);

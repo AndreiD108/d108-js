@@ -39,11 +39,12 @@ export function pathsFor(app: string, options: PathsOptions = {}): Paths {
  * Returns the variables that put every directory of an app under dir, for a child process's
  * `env` or for process.env in a test: <PREFIX>_CONFIG_DIR=<dir>/config, _DATA_DIR=<dir>/data,
  * _STATE_DIR=<dir>/state, _LOGS_DIR=<dir>/logs, _CACHE_DIR=<dir>/cache, _RUNTIME_DIR=<dir>/run,
- * plus LOG_OUTPUT=stderr so the run writes no log file. prefix is without the trailing
- * underscore ("MYAPP"). It does not clear what the parent environment carries: an inherited
- * <PREFIX>_LOG_OUTPUT wins over LOG_OUTPUT, and OTEL_* and TRACEPARENT would send the run's
- * spans and trace to the real agent; a harness that builds a child environment strips those
- * first.
+ * plus LOG_OUTPUT=stderr so the run writes no log file and OTEL_SDK_DISABLED=true so it sends no
+ * spans or metrics to the real agent. prefix is without the trailing underscore ("MYAPP"). It
+ * does not clear what the parent environment carries: an inherited <PREFIX>_LOG_OUTPUT wins
+ * over LOG_OUTPUT, and TRACEPARENT would join the run to the parent's trace; a harness that
+ * builds a child environment strips those first. A test of telemetry sets OTEL_SDK_DISABLED
+ * to "false" over these.
  */
 export function testEnv(prefix: string, dir: string): Record<string, string> {
 	refuseUnderscore("testEnv", prefix);
@@ -55,6 +56,7 @@ export function testEnv(prefix: string, dir: string): Record<string, string> {
 		[`${prefix}_CACHE_DIR`]: join(dir, "cache"),
 		[`${prefix}_RUNTIME_DIR`]: join(dir, "run"),
 		LOG_OUTPUT: "stderr",
+		OTEL_SDK_DISABLED: "true",
 	};
 }
 

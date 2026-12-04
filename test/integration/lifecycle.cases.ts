@@ -11,6 +11,7 @@ import { testEnv } from "../../src/paths/paths.ts";
 import { compileWithBun, onPath, silentServer } from "../children.ts";
 import { withTempDir } from "../helpers.ts";
 import { NO_LOG_ENV, type Parsed, parse } from "../logs.ts";
+import { sendTo } from "../otel.ts";
 import type { Suite } from "../suite.ts";
 
 const CHILD = fileURLToPath(new URL("./lifecycle-child.ts", import.meta.url));
@@ -221,7 +222,7 @@ export function cases({ describe, test, expect }: Suite): void {
 		scenario("the flush is bounded by 2 s when the grace remainder is below it", async () => {
 			const silent = await silentServer();
 			try {
-				const r = await runScenario(here, "flush", { OTEL_EXPORTER_OTLP_ENDPOINT: silent.endpoint });
+				const r = await runScenario(here, "flush", { ...sendTo(silent.endpoint) });
 				expect([r.code, r.stderr]).toEqual([0, ""]);
 				expect(r.ms).toBeGreaterThanOrEqual(1500);
 				expect(r.ms).toBeLessThanOrEqual(6000);
@@ -234,7 +235,7 @@ export function cases({ describe, test, expect }: Suite): void {
 		scenario("a signal cuts the flush after the grace forced; its code is the exit code", async () => {
 			const silent = await silentServer();
 			try {
-				const r = await runScenario(here, "forcedflush", { OTEL_EXPORTER_OTLP_ENDPOINT: silent.endpoint });
+				const r = await runScenario(here, "forcedflush", { ...sendTo(silent.endpoint) });
 				expect(r.code).toBe(130);
 				expect(r.ms).toBeLessThanOrEqual(2500);
 				expect(pick(last(r.lines), ["reason", "step", "exit_code"])).toEqual({ reason: "forced", step: "slow", exit_code: 0 });
@@ -285,7 +286,7 @@ export function cases({ describe, test, expect }: Suite): void {
 		scenario("a crash during the stop sequence ends it: no later step, no process.stop, while the flush waits", async () => {
 			const silent = await silentServer();
 			try {
-				const r = await runScenario(here, "crashinstop", { OTEL_EXPORTER_OTLP_ENDPOINT: silent.endpoint });
+				const r = await runScenario(here, "crashinstop", { ...sendTo(silent.endpoint) });
 				expect(r.code).toBe(1);
 				expect(r.ms).toBeGreaterThanOrEqual(1500);
 				expect(events(r.lines)).toEqual(["process.start", "command.run", "process.crash"]);
@@ -299,7 +300,7 @@ export function cases({ describe, test, expect }: Suite): void {
 		scenario("the crash flush is bounded by 2 s", async () => {
 			const silent = await silentServer();
 			try {
-				const r = await runScenario(here, "crashflush", { OTEL_EXPORTER_OTLP_ENDPOINT: silent.endpoint });
+				const r = await runScenario(here, "crashflush", { ...sendTo(silent.endpoint) });
 				expect(r.code).toBe(1);
 				expect(r.ms).toBeGreaterThanOrEqual(1500);
 				expect(r.ms).toBeLessThanOrEqual(5000);

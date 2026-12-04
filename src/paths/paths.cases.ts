@@ -1,6 +1,7 @@
 import { withEnv } from "../../test/helpers.ts";
 import type { Suite } from "../../test/suite.ts";
 import { createIdentity } from "../identity/identity.ts";
+import { tracingEnabled } from "../tracing/tracing.ts";
 import { pathsFor, testEnv } from "./paths.ts";
 import { type Paths, resolvePaths } from "./resolve.ts";
 
@@ -72,8 +73,10 @@ export function cases({ describe, test, expect }: Suite): void {
 				["MY_TOOL_CACHE_DIR", "/tmp/x/cache"],
 				["MY_TOOL_RUNTIME_DIR", "/tmp/x/run"],
 				["LOG_OUTPUT", "stderr"],
+				["OTEL_SDK_DISABLED", "true"],
 			]);
 			withEnv(env, () => {
+				expect(tracingEnabled()).toBe(false);
 				expect(pathsFor("my-tool")).toEqual({
 					config: "/tmp/x/config",
 					data: "/tmp/x/data",

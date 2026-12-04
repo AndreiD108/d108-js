@@ -53,5 +53,10 @@ export async function countCalls<P extends object>(prototype: P, method: keyof P
 	return calls;
 }
 
+/** The variables that turn the SDKs on and send to endpoint, over the test runs' OTEL_SDK_DISABLED=true. */
+export function sendTo(endpoint: string): Record<string, string> {
+	return { OTEL_EXPORTER_OTLP_ENDPOINT: endpoint, OTEL_SDK_DISABLED: "false" };
+}
+
 /** TRACEPARENT and TRACESTATE unset, for a case that must start a root span. */
 export const NO_TRACE_ENV: Record<string, string | undefined> = { TRACEPARENT: undefined, TRACESTATE: undefined };

@@ -65,7 +65,7 @@ src/
     atomicfile.cases.ts       Modes, overwrite, no temp left, target kept on failure, failed rename
   logging/                    The contract's log line: outputs, levels, JSON or text, dated files, 64 KiB — see src/logging/CLAUDE.md
   work/                       Unit of work: command.run, request.handled, Hono middleware, spans, job.progress — see src/work/CLAUDE.md
-  tracing/                    OTel trace SDK when OTEL_EXPORTER_OTLP_ENDPOINT is set: OTLP HTTP/protobuf, W3C propagators
+  tracing/                    OTel trace SDK unless OTEL_SDK_DISABLED=true: OTLP HTTP/protobuf to the local agent by default, W3C propagators
     tracing.ts                setupTracing (batch processor, identity resource, replaces a previous provider), tracingEnabled
     tracing.cases.ts          Off: no provider, no propagator, no timer
   metrics/                    OTel metric SDK under the same switch: periodic reader every 60 s, OTLP HTTP/protobuf
@@ -111,7 +111,7 @@ src/
       runtime.cases.ts        Fails when a lane runs under the other runtime
       entries.cases.ts        Fails when a cases file lacks its Bun or its Vitest entry
     otel/                     What tracing, metrics and work share
-      otel.ts                 ENDPOINT_VAR, signalUrl, enabled, resourceFor, ensureContextManager, installDiagnostics (SDK errors as WARN lines)
+      otel.ts                 ENDPOINT_VAR, DISABLED_VAR, default endpoint, signalUrl, enabled, failFastWhenRefused, resourceFor, ensureContextManager, installDiagnostics (SDK errors as WARN lines)
       shutdown.ts             Shutdown type, boundedShutdown (one stop, a timeout Failure past the bound)
       otel.cases.ts           Resource attributes, the switch, diagnostics to lines, bounded shutdown
     itest/                    The integration lane's check that a test ran
@@ -124,7 +124,8 @@ test/
   helpers.ts                  withTempDir, withEnv, withEnvAsync, rejection; no runner import
   logs.ts                     Logging cases' shared parts: GOLDEN identity, fixed clock, capture, parse, one, cutParts
   corpus.ts                   loadCorpus and corpusRunner: one case of contract/cases.json through a logger, units through work
-  otel.ts                     withTracer (in-memory SDK as the global provider), attrText, a fixed parent traceparent, closedEndpoint, countCalls
+  otel.ts                     withTracer (in-memory SDK as the global provider), attrText, a fixed parent traceparent, closedEndpoint, countCalls, sendTo
+  preload.ts                  OTEL_SDK_DISABLED=true for every test run (bunfig preload, Vitest setupFiles)
   handles.ts                  countTimers: setTimeout and setInterval calls a body makes
   children.ts                 onPath, compileWithBun, silentServer (accepts, never answers): for cases that start children
   clitree.ts                  The sample tool of the CLI cases (Go's cli_test tree): SAMPLE_ID, sampleTree

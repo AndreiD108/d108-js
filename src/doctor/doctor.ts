@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { envPrefix, type Identity } from "../identity/identity.ts";
 import { versionSource } from "../identity/version.ts";
 import { dial } from "./agentprobe.ts";
-import { ENDPOINT_VAR } from "../internal/otel/otel.ts";
+import { DEFAULT_ENDPOINT, DISABLED_VAR, ENDPOINT_VAR, enabled } from "../internal/otel/otel.ts";
 import { systemClock, utcDate } from "../logging/clock.ts";
 import { currentLogger, resolveLogSettings, type Settings } from "../logging/logging.ts";
 
@@ -86,11 +86,11 @@ async function telemetry(): Promise<Section> {
 		agent.value = "not reachable";
 		agent.note = `no collector on ${addr}: log files stay on this machine, traces and metrics are dropped; install the agent (d108/agent/README.md). ${reason}`;
 	}
-	const endpoint = process.env[ENDPOINT_VAR] ?? "";
-	const tracing: Item =
-		endpoint === ""
-			? { key: "tracing", value: "off", source: `${ENDPOINT_VAR} unset`, note: `set ${ENDPOINT_VAR}=http://${addr} to send spans and metrics to the agent` }
-			: { key: "tracing", value: "on", source: `${ENDPOINT_VAR}=${endpoint}` };
+	const set = process.env[ENDPOINT_VAR] ?? "";
+	const endpoint = set === "" ? DEFAULT_ENDPOINT : set;
+	const tracing: Item = !enabled()
+		? { key: "tracing", value: "off", source: `${DISABLED_VAR}=${process.env[DISABLED_VAR]}`, note: `unset ${DISABLED_VAR} to send spans and metrics to ${endpoint}` }
+		: { key: "tracing", value: "on", source: set === "" ? `default ${endpoint}` : `${ENDPOINT_VAR}=${endpoint}` };
 	return { name: "telemetry", items: [agent, tracing] };
 }
 

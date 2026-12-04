@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Identity } from "../identity/identity.ts";
-import { ENDPOINT_VAR } from "../internal/otel/otel.ts";
+import { DISABLED_VAR, ENDPOINT_VAR } from "../internal/otel/otel.ts";
 import { createLogger } from "../logging/logging.ts";
 import { withLogger } from "../logging/context.ts";
 import type { Suite } from "../../test/suite.ts";
@@ -98,12 +98,13 @@ export function cases({ describe, test, expect }: Suite): void {
 	});
 
 	describe("telemetry section", () => {
-		test("tracing follows the endpoint variable", async () => {
-			const off = section(await build({ [ENDPOINT_VAR]: "" }), "telemetry");
-			expect(off.tracing?.value).toBe("off");
-			expect(off.tracing?.note).toContain(ENDPOINT_VAR);
-			const on = section(await build({ [ENDPOINT_VAR]: "http://127.0.0.1:4317" }), "telemetry");
-			expect([on.tracing?.value, on.tracing?.source]).toEqual(["on", `${ENDPOINT_VAR}=http://127.0.0.1:4317`]);
+		test("tracing is on to the default or the set endpoint unless disabled", async () => {
+			const off = section(await build({ [DISABLED_VAR]: "true" }), "telemetry");
+			expect([off.tracing?.value, off.tracing?.source]).toEqual(["off", `${DISABLED_VAR}=true`]);
+			const byDefault = section(await build({ [DISABLED_VAR]: undefined }), "telemetry");
+			expect([byDefault.tracing?.value, byDefault.tracing?.source]).toEqual(["on", "default http://127.0.0.1:4318"]);
+			const set = section(await build({ [DISABLED_VAR]: undefined, [ENDPOINT_VAR]: "http://collector:4318" }), "telemetry");
+			expect([set.tracing?.value, set.tracing?.source]).toEqual(["on", `${ENDPOINT_VAR}=http://collector:4318`]);
 		});
 
 		test("the agent item is one dial of 127.0.0.1:4318 bounded by the probe timeout", async () => {

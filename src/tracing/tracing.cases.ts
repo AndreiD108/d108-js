@@ -4,17 +4,17 @@ import { TracerProvider } from "@opentelemetry/sdk-trace";
 import { countTimers } from "../../test/handles.ts";
 import { withEnv } from "../../test/helpers.ts";
 import { capture, GOLDEN } from "../../test/logs.ts";
-import { closedEndpoint, countCalls } from "../../test/otel.ts";
+import { closedEndpoint, countCalls, sendTo } from "../../test/otel.ts";
 import type { Suite } from "../../test/suite.ts";
 import type { Shutdown } from "../internal/otel/shutdown.ts";
 import { setupTracing, tracingEnabled } from "./tracing.ts";
 
 export function cases({ test, expect }: Suite): void {
-	test("off without OTEL_EXPORTER_OTLP_ENDPOINT: no provider, no propagator, no timer", async () => {
-		for (const endpoint of [undefined, ""]) {
+	test("off with OTEL_SDK_DISABLED=true: no provider, no propagator, no timer", async () => {
+		for (const disabled of ["true", "TRUE"]) {
 			let shutdown: Shutdown | undefined;
 			const timers = countTimers(() => {
-				shutdown = withEnv({ OTEL_EXPORTER_OTLP_ENDPOINT: endpoint }, () => setupTracing(GOLDEN));
+				shutdown = withEnv({ OTEL_SDK_DISABLED: disabled }, () => setupTracing(GOLDEN));
 			});
 			expect(timers).toBe(0);
 			expect((trace.getTracerProvider() as ProxyTracerProvider).getDelegate() instanceof TracerProvider).toBe(false);
@@ -31,7 +31,7 @@ export function cases({ test, expect }: Suite): void {
 		let second: Shutdown | undefined;
 		try {
 			const stops = await countCalls(TracerProvider.prototype, "shutdown", async () => {
-				withEnv({ OTEL_EXPORTER_OTLP_ENDPOINT: endpoint }, () => {
+				withEnv(sendTo(endpoint), () => {
 					setupTracing(GOLDEN, { logger: log });
 					providers.push((trace.getTracerProvider() as ProxyTracerProvider).getDelegate());
 					second = setupTracing(GOLDEN, { logger: log });
@@ -51,8 +51,8 @@ export function cases({ test, expect }: Suite): void {
 		}
 	});
 
-	test("tracingEnabled follows the variable", () => {
-		expect(withEnv({ OTEL_EXPORTER_OTLP_ENDPOINT: "" }, tracingEnabled)).toBe(false);
-		expect(withEnv({ OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4318" }, tracingEnabled)).toBe(true);
+	test("tracingEnabled is on unless OTEL_SDK_DISABLED is true", () => {
+		expect(withEnv({ OTEL_SDK_DISABLED: "true" }, tracingEnabled)).toBe(false);
+		expect(withEnv({ OTEL_SDK_DISABLED: undefined, OTEL_EXPORTER_OTLP_ENDPOINT: undefined }, tracingEnabled)).toBe(true);
 	});
 }

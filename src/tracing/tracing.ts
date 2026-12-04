@@ -1,5 +1,6 @@
-// Turns the OTel trace SDK on when OTEL_EXPORTER_OTLP_ENDPOINT is set and leaves it off
-// otherwise. Spans go over OTLP HTTP/protobuf to <endpoint>/v1/traces; the resource comes from
+// Turns the OTel trace SDK on unless OTEL_SDK_DISABLED=true. Spans go over OTLP HTTP/protobuf
+// to the local agent (http://127.0.0.1:4318/v1/traces) or the endpoint the OTEL_EXPORTER_OTLP_*
+// variables name; the resource comes from
 // the identity, so spans and lines share service.name, service.version and service.instance.id.
 //
 //	const shutdown = setupTracing(id);
@@ -10,26 +11,34 @@ import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { BatchSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace";
 import type { Identity } from "../identity/identity.ts";
 import type { Logger } from "../logging/logging.ts";
-import { ENDPOINT_VAR, enabled, ensureContextManager, installDiagnostics, resourceFor, signalUrl } from "../internal/otel/otel.ts";
+import { DISABLED_VAR, ENDPOINT_VAR, enabled, failFastWhenRefused, ensureContextManager, installDiagnostics, resourceFor, signalUrl, usesDefault } from "../internal/otel/otel.ts";
 import { boundedShutdown, noShutdown, type Shutdown } from "../internal/otel/shutdown.ts";
 
 export { DEFAULT_SHUTDOWN_MS, type Shutdown } from "../internal/otel/shutdown.ts";
-export { ENDPOINT_VAR };
+export { DISABLED_VAR, ENDPOINT_VAR };
 
 export type TracingOptions = {
 	/** Gets the SDK's errors as WARN lines; default the unit's logger (withLogger), else one made from the identity. */
 	logger?: Logger;
 };
 
+/** The OTLP exporter to signalUrl; at the default endpoint a refused connection fails at once. */
+function exporter(): OTLPTraceExporter {
+	const url = signalUrl("traces");
+	const made = new OTLPTraceExporter({ url });
+	if (usesDefault("traces")) failFastWhenRefused(made, url);
+	return made;
+}
+
 /** The shutdown of the provider the last setup installed. */
 let current: Shutdown | undefined;
 
 /**
- * With OTEL_EXPORTER_OTLP_ENDPOINT set: installs the global tracer provider (a batch processor
- * exporting OTLP over HTTP to <endpoint>/v1/traces; the exporter reads the OTEL_EXPORTER_OTLP_*
+ * Unless OTEL_SDK_DISABLED is true: installs the global tracer provider (a batch processor
+ * exporting OTLP over HTTP to signalUrl("traces"); the exporter reads the OTEL_EXPORTER_OTLP_*
  * headers, timeout and compression; a parent-based always-on sampler), the W3C trace-context and
  * baggage propagators and an AsyncLocalStorage context manager. A second setup replaces the
- * provider and stops the previous one. Unset, it installs nothing and creates no timer or
+ * provider and stops the previous one. Disabled, it installs nothing and creates no timer or
  * handle. It never throws. The returned function flushes and stops the provider: it rejects
  * with a timeout Failure past its bound and with the SDK's error when the last export failed. A
  * failed export is also a WARN line. Past the bound the stop goes on: the export and its retries
@@ -44,7 +53,7 @@ export function setupTracing(id: Identity, options: TracingOptions = {}): Shutdo
 		propagation.setGlobalPropagator(new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()] }));
 		const provider = new TracerProvider({
 			resource: resourceFor(id),
-			spanProcessors: [new BatchSpanProcessor({ exporter: new OTLPTraceExporter({ url: signalUrl("traces") }) })],
+			spanProcessors: [new BatchSpanProcessor({ exporter: exporter() })],
 		});
 		trace.disable();
 		trace.setGlobalTracerProvider(provider);
