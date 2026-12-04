@@ -111,7 +111,7 @@ src/
       runtime.cases.ts        Fails when a lane runs under the other runtime
       entries.cases.ts        Fails when a cases file lacks its Bun or its Vitest entry
     otel/                     What tracing, metrics and work share
-      otel.ts                 ENDPOINT_VAR, DISABLED_VAR, default endpoint, signalUrl, enabled, failFastWhenRefused, resourceFor, ensureContextManager, installDiagnostics (SDK errors as WARN lines)
+      otel.ts                 Switch, default endpoint, signalUrl, failFastWhenRefused, resource, context manager, SDK errors as log lines
       shutdown.ts             Shutdown type, boundedShutdown (one stop, a timeout Failure past the bound)
       otel.cases.ts           Resource attributes, the switch, diagnostics to lines, bounded shutdown
     itest/                    The integration lane's check that a test ran
